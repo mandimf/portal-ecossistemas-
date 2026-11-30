@@ -2,7 +2,7 @@ import hmac
 import os
 import re
 from datetime import date, datetime, timedelta
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 import pandas as pd
@@ -10,7 +10,7 @@ import streamlit as st
 from fpdf import FPDF
 
 # =============================================================================
-# CONFIGURAÇÃO DA PÁGINA E CONSTANTES
+# [MÓDULO SUGERIDO: config.py] CONFIGURAÇÃO DA PÁGINA E CONSTANTES
 # =============================================================================
 st.set_page_config(
     page_title="Portal Comercial CFS - Ecossistemas & Consulta FT",
@@ -88,138 +88,8 @@ ECOSSISTEMAS_VALIDOS = {
 
 
 # =============================================================================
-# ESTILOS CSS (PALETA LARANJA, HUB DE CARDS E AJUSTES VISUAIS)
+# [MÓDULO SUGERIDO: data_loader.py] ACESSO A DADOS, NORMALIZAÇÃO E AUDITORIA
 # =============================================================================
-def aplicar_estilos_css() -> None:
-    st.markdown(
-        """
-        <style>
-        /* Paleta Laranja:
-           Light Orange #FFD580 | Pastel Orange #FFC067 | Yellow-Orange #FFB343
-           Orange #FFA500 | Carrot Orange #ED9121 | Apricot #FFB27F
-           Cantaloupe #FFA95C | Bright Orange #FF7E00 | Tangerine #F28500 | Pumpkin #FF7518
-        */
-        .cfs-top-header {
-            background: linear-gradient(90deg, #FFF7E6 0%, #FFE6C2 100%);
-            border: 1px solid #FFC067;
-            border-left: 6px solid #FF7E00;
-            border-radius: 10px;
-            padding: 10px 16px;
-            margin-bottom: 6px;
-        }
-        .cfs-top-brand {
-            font-size: 0.92rem;
-            font-weight: 800;
-            letter-spacing: 0.05em;
-            color: #7C2D12;
-            text-transform: uppercase;
-            display: block;
-        }
-        .cfs-top-sub {
-            font-size: 0.82rem;
-            font-weight: 600;
-            color: #B45309;
-            display: block;
-        }
-        .cfs-header-rule {
-            margin: 6px 0 14px 0;
-            border: 0;
-            border-top: 2px solid #FFB343;
-        }
-        .portal-card {
-            background: linear-gradient(155deg, #FFFFFF 0%, #FFF8EC 100%);
-            border: 1px solid #FFC067;
-            border-top: 4px solid #FF7E00;
-            border-radius: 12px;
-            padding: 18px 18px 14px 18px;
-            min-height: 185px;
-            box-shadow: 0 3px 10px rgba(242, 133, 0, 0.10);
-            margin-bottom: 10px;
-        }
-        .portal-card-stub {
-            border-top-color: #ED9121;
-            background: linear-gradient(155deg, #FFFFFF 0%, #FFF3E0 100%);
-        }
-        .portal-card-ft {
-            border-top-color: #FF7518;
-            background: linear-gradient(155deg, #FFFFFF 0%, #FFF5EB 100%);
-        }
-        .portal-title {
-            font-size: 1.15rem;
-            font-weight: 700;
-            color: #7C2D12;
-            margin-bottom: 8px;
-        }
-        .portal-desc {
-            font-size: 0.88rem;
-            color: #4B5563;
-            line-height: 1.45;
-        }
-        .obs-discreta {
-            font-size: 0.80rem;
-            font-style: italic;
-            color: #6b7280;
-            margin-top: -10px;
-            margin-bottom: 10px;
-            display: block;
-        }
-        div.stButton > button[kind="primary"],
-        div.stDownloadButton > button[kind="primary"] {
-            background: linear-gradient(135deg, #FF7E00 0%, #FF7518 100%);
-            border: 1px solid #F28500;
-            color: #FFFFFF;
-            font-weight: 600;
-        }
-        div.stButton > button[kind="primary"]:hover,
-        div.stDownloadButton > button[kind="primary"]:hover {
-            background: linear-gradient(135deg, #F28500 0%, #ED9121 100%);
-            border: 1px solid #B45309;
-            color: #FFFFFF;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def renderizar_cabecalho_global() -> None:
-    """Renderiza o cabeçalho com o logo da CFS (com fallback textual) no topo de todas as páginas."""
-    col_brand, col_logo = st.columns([4.5, 1.5], vertical_alignment="center")
-    with col_brand:
-        st.markdown(
-            "<div class='cfs-top-header'>"
-            "<span class='cfs-top-brand'>CFS • Camlin Fine Sciences</span>"
-            "<span class='cfs-top-sub'>Ecossistemas &amp; Fichas Técnicas</span>"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-    with col_logo:
-        if os.path.exists(LOGO_PATH):
-            try:
-                st.image(LOGO_PATH, width=165)
-            except Exception:
-                st.markdown(
-                    "<div style='text-align:right; font-weight:800; color:#FF7E00;'>CFS</div>",
-                    unsafe_allow_html=True,
-                )
-        else:
-            st.markdown(
-                "<div style='text-align:right; font-weight:800; color:#FF7E00;'>CFS</div>",
-                unsafe_allow_html=True,
-            )
-    st.markdown("<hr class='cfs-header-rule'>", unsafe_allow_html=True)
-
-
-# =============================================================================
-# CAMADA DE ACESSO A DADOS (READ-ONLY GOOGLE SHEETS)
-# =============================================================================
-def obter_senha_app() -> str:
-    try:
-        return str(st.secrets.get("APP_PASSWORD", "cfs2026"))
-    except Exception:
-        return "cfs2026"
-
-
 def montar_url_csv(nome_aba: str) -> str:
     return (
         f"https://docs.google.com/spreadsheets/d/{SHEET_ID}"
@@ -239,6 +109,81 @@ def _limpar_colunas_texto(df: pd.DataFrame) -> pd.DataFrame:
             .str.strip()
         )
     return df_limpo
+
+
+def formatar_valor_garantia(valor: float, unidade: str) -> str:
+    if pd.isna(valor):
+        return "-"
+    unidade_up = unidade.strip().upper()
+    unidade_low = unidade.strip().lower()
+    if unidade_up == "UFC/G":
+        return f"{float(valor):.1e} {unidade.strip()}"
+    if unidade_low == "mg/kg":
+        return f"{fmt_br(float(valor), 0)} {unidade.strip()}"
+    return f"{fmt_br(float(valor), 2)}%"
+
+
+def formatar_resumo_garantias_df(grupo: pd.DataFrame) -> str:
+    partes: List[str] = []
+    for _, row in grupo.iterrows():
+        ativo = str(row.get("ativo_padronizado", "")).strip()
+        operador = str(row.get("operador", "")).strip()
+        val = row.get("valor_numerico")
+        unidade = str(row.get("unidade", "")).strip()
+        if not ativo:
+            continue
+        val_fmt = formatar_valor_garantia(val, unidade)
+        prefixo = f"{operador} " if operador else ""
+        partes.append(f"{ativo}: {prefixo}{val_fmt}")
+    return " | ".join(partes)
+
+
+def ordenar_portfolio(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty:
+        return df.copy()
+
+    def peso_ordem(row: pd.Series) -> int:
+        cat = str(row.get("categoria", "")).strip()
+        if cat in CATEGORIAS_OFICIAIS:
+            return CATEGORIAS_OFICIAIS.index(cat) + 1
+        texto = f"{row.get('linha', '')} {cat} {row.get('produto', '')}".lower()
+        if "xtendra" in texto or "anox" in texto:
+            return 1
+        if "novamold" in texto or "propical" in texto:
+            return 2
+        if "dresbond" in texto:
+            return 3
+        if "salplus" in texto:
+            return 4
+        if "nasure" in texto or "natural" in texto:
+            return 5
+        return 6
+
+    df_copia = df.copy()
+    df_copia["_ordem"] = df_copia.apply(peso_ordem, axis=1)
+    df_copia = df_copia.sort_values(by=["_ordem", "produto"]).drop(columns=["_ordem"])
+    return df_copia.reset_index(drop=True)
+
+
+def auditar_qualidade_base(df_prod: pd.DataFrame, df_gar: pd.DataFrame) -> List[str]:
+    """Gera alertas não bloqueantes sobre nulos numéricos ou IDs órfãos na fronteira."""
+    avisos: List[str] = []
+    if df_prod.empty:
+        return avisos
+
+    ids_prod = set(df_prod["id_produto"].astype(str).tolist())
+    if not df_gar.empty:
+        nulos_gar = int(df_gar["valor_numerico"].isna().sum())
+        if nulos_gar > 0:
+            avisos.append(
+                f"{nulos_gar} registro(s) em '{ABA_GARANTIAS}' sem valor numérico válido."
+            )
+        orfaos = sorted(set(df_gar["id_produto"].astype(str).tolist()) - ids_prod)
+        if orfaos:
+            avisos.append(
+                f"{len(orfaos)} ID(s) em '{ABA_GARANTIAS}' sem produto correspondente em '{ABA_PRODUTOS}'."
+            )
+    return avisos
 
 
 @st.cache_data(ttl=300, show_spinner="Sincronizando base de produtos e garantias...")
@@ -285,14 +230,17 @@ def carregar_base_normalizada() -> Tuple[pd.DataFrame, pd.DataFrame, str, Option
             if col not in df_gar.columns:
                 df_gar[col] = ""
 
-        resumo_garantias = (
-            df_gar.groupby("id_produto")
-            .apply(formatar_resumo_garantias_df)
-            .reset_index(name="garantias_resumo")
-        )
-        df_prod = df_prod.merge(resumo_garantias, on="id_produto", how="left")
-        df_prod["garantias_resumo"] = df_prod["garantias_resumo"].fillna("Sem garantia declarada")
+        if not df_gar.empty:
+            resumo_garantias = (
+                df_gar.groupby("id_produto")
+                .apply(formatar_resumo_garantias_df)
+                .reset_index(name="garantias_resumo")
+            )
+            df_prod = df_prod.merge(resumo_garantias, on="id_produto", how="left")
+        else:
+            df_prod["garantias_resumo"] = "Sem garantia declarada"
 
+        df_prod["garantias_resumo"] = df_prod["garantias_resumo"].fillna("Sem garantia declarada")
         df_prod = ordenar_portfolio(df_prod)
         return df_prod, df_gar, horario_sync, None
 
@@ -307,135 +255,36 @@ def carregar_base_normalizada() -> Tuple[pd.DataFrame, pd.DataFrame, str, Option
 
 
 # =============================================================================
-# FORMATAÇÃO BRASILEIRA & INPUTS SEM +/- (COM SALVAMENTO IMEDIATO)
+# [MÓDULO SUGERIDO: domain.py] FORMATAÇÃO BRASILEIRA E REGRAS DE NEGÓCIO
 # =============================================================================
 def fmt_br(valor: float, casas: int = 2) -> str:
-    texto = f"{valor:,.{casas}f}"
+    valor_limpo = 0.0 if pd.isna(valor) else float(valor)
+    texto = f"{valor_limpo:,.{casas}f}"
     return texto.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def parse_numero_br(texto: str, padrao: float = 0.0, minimo: float = 0.0) -> float:
+def parse_numero_br(texto: Any, padrao: float = 0.0, minimo: float = 0.0) -> float:
     if texto is None:
-        return max(padrao, minimo)
+        return max(float(padrao), float(minimo))
     limpo = re.sub(r"[^\d,.-]", "", str(texto).strip())
     if not limpo:
-        return max(padrao, minimo)
+        return max(float(padrao), float(minimo))
     if "," in limpo:
         limpo = limpo.replace(".", "").replace(",", ".")
     elif limpo.count(".") > 1:
         limpo = limpo.replace(".", "")
     try:
         val = float(limpo)
-        return max(val, minimo)
+        if pd.isna(val) or val in (float("inf"), float("-inf")):
+            return max(float(padrao), float(minimo))
+        return max(val, float(minimo))
     except ValueError:
-        return max(padrao, minimo)
-
-
-def _formatar_ao_sair_numero(
-    txt_key: str,
-    casas: int,
-    minimo: float,
-    vazio_inicial: bool,
-    padrao_valor: float,
-) -> None:
-    atual_txt = str(st.session_state.get(txt_key, "") or "").strip()
-    if vazio_inicial and atual_txt == "":
-        st.session_state[txt_key] = ""
-        return
-    padrao_calc = 0.0 if vazio_inicial else float(padrao_valor)
-    val = parse_numero_br(atual_txt, padrao=padrao_calc, minimo=minimo)
-    st.session_state[txt_key] = fmt_br(val, casas)
-
-
-def input_numero_br(
-    label: str,
-    valor_atual: float,
-    key: str,
-    casas: int = 2,
-    minimo: float = 0.0,
-    placeholder: str = "",
-    vazio_inicial: bool = False,
-) -> float:
-    txt_key = f"_txt_{key}"
-    if txt_key not in st.session_state:
-        if vazio_inicial and float(valor_atual) == 0.0:
-            st.session_state[txt_key] = ""
-        else:
-            st.session_state[txt_key] = fmt_br(float(valor_atual), casas)
-    digitado = st.text_input(
-        label,
-        key=txt_key,
-        placeholder=placeholder,
-        on_change=_formatar_ao_sair_numero,
-        args=(txt_key, casas, minimo, vazio_inicial, float(valor_atual)),
-    )
-    return parse_numero_br(digitado, padrao=0.0 if vazio_inicial else float(valor_atual), minimo=minimo)
-
-
-def input_inteiro_br(
-    label: str,
-    valor_atual: int,
-    key: str,
-    minimo: int = 0,
-    placeholder: str = "",
-    vazio_inicial: bool = False,
-) -> int:
-    txt_key = f"_txt_{key}"
-    if txt_key not in st.session_state:
-        if vazio_inicial and int(valor_atual) == 0:
-            st.session_state[txt_key] = ""
-        else:
-            st.session_state[txt_key] = fmt_br(float(valor_atual), 0)
-    digitado = st.text_input(
-        label,
-        key=txt_key,
-        placeholder=placeholder,
-        on_change=_formatar_ao_sair_numero,
-        args=(txt_key, 0, float(minimo), vazio_inicial, float(valor_atual)),
-    )
-    padrao_calc = 0.0 if vazio_inicial else float(valor_atual)
-    val = int(round(parse_numero_br(digitado, padrao=padrao_calc, minimo=float(minimo))))
-    return max(val, minimo)
-
-
-def obs_discreta(texto: str) -> None:
-    st.markdown(f'<span class="obs-discreta">{texto}</span>', unsafe_allow_html=True)
-
-
-def pdf_safe(texto: Any) -> str:
-    s = str(texto or "").replace("—", "-").replace("–", "-").replace("•", "-")
-    return s.encode("latin-1", "replace").decode("latin-1")
-
-
-# =============================================================================
-# CAMADA DE DOMÍNIO (GARANTIAS, PPM EM KG/TON, BALANÇO DE MASSA E PDF)
-# =============================================================================
-def formatar_valor_garantia(valor: float, unidade: str) -> str:
-    if pd.isna(valor):
-        return "-"
-    if unidade.upper() == "UFC/G":
-        return f"{valor:.1e} {unidade}"
-    if unidade.lower() == "mg/kg":
-        return f"{fmt_br(float(valor), 0)} {unidade}"
-    return f"{fmt_br(float(valor), 2)}%"
-
-
-def formatar_resumo_garantias_df(grupo: pd.DataFrame) -> str:
-    partes: List[str] = []
-    for _, row in grupo.iterrows():
-        ativo = str(row.get("ativo_padronizado", "")).strip()
-        operador = str(row.get("operador", "")).strip()
-        val = row.get("valor_numerico")
-        unidade = str(row.get("unidade", "")).strip()
-        if not ativo:
-            continue
-        val_fmt = formatar_valor_garantia(val, unidade)
-        prefixo = f"{operador} " if operador else ""
-        partes.append(f"{ativo}: {prefixo}{val_fmt}")
-    return " | ".join(partes)
+        return max(float(padrao), float(minimo))
 
 
 def resumo_curto_ativo_pdf(id_produto: str, df_garantias: pd.DataFrame) -> str:
+    if not id_produto or df_garantias.empty:
+        return ""
     gar = df_garantias[df_garantias["id_produto"] == id_produto]
     if gar.empty:
         return ""
@@ -450,39 +299,34 @@ def resumo_curto_ativo_pdf(id_produto: str, df_garantias: pd.DataFrame) -> str:
     return ", ".join(partes[:3])
 
 
-def ordenar_portfolio(df: pd.DataFrame) -> pd.DataFrame:
-    def peso_ordem(row: pd.Series) -> int:
-        cat = str(row.get("categoria", "")).strip()
-        if cat in CATEGORIAS_OFICIAIS:
-            return CATEGORIAS_OFICIAIS.index(cat) + 1
-        texto = f"{row.get('linha', '')} {cat} {row.get('produto', '')}".lower()
-        if "xtendra" in texto or "anox" in texto:
-            return 1
-        if "novamold" in texto or "propical" in texto:
-            return 2
-        if "dresbond" in texto:
-            return 3
-        if "salplus" in texto:
-            return 4
-        if "nasure" in texto or "natural" in texto:
-            return 5
-        return 6
-
-    df_copia = df.copy()
-    df_copia["_ordem"] = df_copia.apply(peso_ordem, axis=1)
-    df_copia = df_copia.sort_values(by=["_ordem", "produto"]).drop(columns=["_ordem"])
-    return df_copia.reset_index(drop=True)
-
-
 def calcular_entrega_ativos_kg_ton(
     id_produto: str,
     dosagem_kg_ton: float,
     df_garantias: pd.DataFrame,
 ) -> Dict[str, Any]:
-    gar_prod = df_garantias[df_garantias["id_produto"] == id_produto]
-    if gar_prod.empty or dosagem_kg_ton <= 0:
+    """Calcula a entrega por ativo (ppm ou UFC/g) preservando precisão intermediária."""
+    dose = max(0.0, float(dosagem_kg_ton or 0.0))
+    if not id_produto or df_garantias.empty:
         return {
-            "detalhe_texto": "Sem garantia numérica aplicável" if gar_prod.empty else "Dosagem 0,000 kg/ton",
+            "detalhe_texto": "Sem garantia numérica aplicável",
+            "ppm_primarios": 0.0,
+            "ppm_sinergistas": 0.0,
+            "tem_ppm": False,
+            "observacao_dupla": "",
+        }
+
+    gar_prod = df_garantias[df_garantias["id_produto"] == id_produto]
+    if gar_prod.empty:
+        return {
+            "detalhe_texto": "Sem garantia numérica aplicável",
+            "ppm_primarios": 0.0,
+            "ppm_sinergistas": 0.0,
+            "tem_ppm": False,
+            "observacao_dupla": "",
+        }
+    if dose <= 0.0:
+        return {
+            "detalhe_texto": "Dosagem 0,000 kg/ton",
             "ppm_primarios": 0.0,
             "ppm_sinergistas": 0.0,
             "tem_ppm": False,
@@ -511,7 +355,7 @@ def calcular_entrega_ativos_kg_ton(
             continue
 
         if unidade == "%":
-            ppm_mol = dosagem_kg_ton * float(val) * 10.0
+            ppm_mol = dose * float(val) * 10.0
             tem_ppm = True
             detalhes.append(f"{ativo}: {fmt_br(ppm_mol, 1)} ppm")
             if ativo not in ativos_excluidos_soma:
@@ -520,13 +364,13 @@ def calcular_entrega_ativos_kg_ton(
                 else:
                     ppm_primarios += ppm_mol
         elif unidade.lower() == "mg/kg":
-            ppm_mol = dosagem_kg_ton * (float(val) / 1000.0)
+            ppm_mol = dose * (float(val) / 1000.0)
             tem_ppm = True
             detalhes.append(f"{ativo}: {fmt_br(ppm_mol, 3)} ppm")
             if ativo not in ativos_excluidos_soma:
                 ppm_primarios += ppm_mol
         elif unidade.upper() == "UFC/G":
-            ufc_g_substrato = (dosagem_kg_ton * float(val)) / 1000.0
+            ufc_g_substrato = (dose * float(val)) / 1000.0
             detalhes.append(f"{ativo}: {ufc_g_substrato:.2e} UFC/g")
         else:
             detalhes.append(f"{ativo}: {val} {unidade}")
@@ -557,28 +401,67 @@ def calcular_balanco_massa_aves(
     rend_fps: float,
     rend_oleo: float,
 ) -> Tuple[float, Dict[str, float]]:
+    cons_safe = max(float(consumo_ave or 0.0), 0.0)
+    peso_safe = max(float(peso_ave or 0.0), 0.0)
+    rend_mp_safe = max(float(rend_mp_pv or 0.0), 0.0)
+
     if tipo_gatilho == "Aves Abatidas":
-        aves_mes = max(aves_dia, 0.0) * max(dias_mes, 0)
-        racao_calc = (aves_mes * consumo_ave) / 1000.0
-        mp_calc = ((aves_mes * peso_ave) * (rend_mp_pv / 100.0)) / 1000.0
+        aves_mes = max(float(aves_dia or 0.0), 0.0) * max(int(dias_mes or 0), 0)
+        racao_calc = (aves_mes * cons_safe) / 1000.0
+        mp_calc = ((aves_mes * peso_safe) * (rend_mp_safe / 100.0)) / 1000.0
     elif tipo_gatilho == "Produção de Ração":
-        racao_calc = max(racao_input, 0.0)
-        aves_mes = (racao_calc * 1000.0) / consumo_ave if consumo_ave > 0 else 0.0
-        mp_calc = ((aves_mes * peso_ave) * (rend_mp_pv / 100.0)) / 1000.0
+        racao_calc = max(float(racao_input or 0.0), 0.0)
+        aves_mes = (racao_calc * 1000.0) / cons_safe if cons_safe > 0.0 else 0.0
+        mp_calc = ((aves_mes * peso_safe) * (rend_mp_safe / 100.0)) / 1000.0
     else:
-        mp_calc = max(mp_input, 0.0)
-        fator_mp = peso_ave * (rend_mp_pv / 100.0)
-        aves_mes = (mp_calc * 1000.0) / fator_mp if fator_mp > 0 else 0.0
-        racao_calc = (aves_mes * consumo_ave) / 1000.0
+        mp_calc = max(float(mp_input or 0.0), 0.0)
+        fator_mp = peso_safe * (rend_mp_safe / 100.0)
+        aves_mes = (mp_calc * 1000.0) / fator_mp if fator_mp > 0.0 else 0.0
+        racao_calc = (aves_mes * cons_safe) / 1000.0
 
     volumes = {
         "Fábrica de Ração": racao_calc,
         "Matéria-Prima Bruta FFO": mp_calc,
-        "Farinha de Vísceras (FV)": mp_calc * (rend_fv / 100.0),
-        "Farinha de Penas (FPS)": mp_calc * (rend_fps / 100.0),
-        "Óleo de Frango": mp_calc * (rend_oleo / 100.0),
+        "Farinha de Vísceras (FV)": mp_calc * (max(float(rend_fv or 0.0), 0.0) / 100.0),
+        "Farinha de Penas (FPS)": mp_calc * (max(float(rend_fps or 0.0), 0.0) / 100.0),
+        "Óleo de Frango": mp_calc * (max(float(rend_oleo or 0.0), 0.0) / 100.0),
     }
     return aves_mes, volumes
+
+
+def calcular_financeiro_item(
+    vol_base_ton: float,
+    dosagem_kg_ton: float,
+    preco_kg: float,
+    share_pct: int,
+) -> Dict[str, float]:
+    vol_safe = max(0.0, float(vol_base_ton or 0.0))
+    dose_safe = max(0.0, float(dosagem_kg_ton or 0.0))
+    preco_safe = max(0.0, float(preco_kg or 0.0))
+    share_safe = max(0, min(100, int(share_pct or 0)))
+
+    vol_share_ton = vol_safe * (share_safe / 100.0)
+    consumo_kg_100 = vol_safe * dose_safe
+    consumo_real_kg = consumo_kg_100 * (share_safe / 100.0)
+    faturamento_mensal = consumo_real_kg * preco_safe
+    custo_ton_tratada = dose_safe * preco_safe
+
+    return {
+        "vol_share_ton": vol_share_ton,
+        "consumo_kg_100": consumo_kg_100,
+        "consumo_real_kg": consumo_real_kg,
+        "faturamento_mensal": faturamento_mensal,
+        "faturamento_anual": faturamento_mensal * 12.0,
+        "custo_ton_tratada": custo_ton_tratada,
+    }
+
+
+# =============================================================================
+# [MÓDULO SUGERIDO: pdf_builder.py] GERAÇÃO DE PROPOSTA COMERCIAL EM PDF
+# =============================================================================
+def pdf_safe(texto: Any) -> str:
+    s = str(texto or "").replace("—", "-").replace("–", "-").replace("•", "-")
+    return s.encode("latin-1", "replace").decode("latin-1")
 
 
 class PropostaCFSPDF(FPDF):
@@ -796,7 +679,713 @@ def gerar_pdf_proposta(
 
 
 # =============================================================================
-# GESTÃO DE ESTADO (SESSION STATE)
+# [MÓDULO SUGERIDO: ui_components.py] ESTILOS, CABEÇALHO, INPUTS BR E NAVEGAÇÃO
+# =============================================================================
+def aplicar_estilos_css() -> None:
+    st.markdown(
+        """
+        <style>
+        /* Paleta Laranja:
+           Light Orange #FFD580 | Pastel Orange #FFC067 | Yellow-Orange #FFB343
+           Orange #FFA500 | Carrot Orange #ED9121 | Apricot #FFB27F
+           Cantaloupe #FFA95C | Bright Orange #FF7E00 | Tangerine #F28500 | Pumpkin #FF7518
+        */
+        .cfs-top-header {
+            background: linear-gradient(90deg, #FFF7E6 0%, #FFE6C2 100%);
+            border: 1px solid #FFC067;
+            border-left: 6px solid #FF7E00;
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 6px;
+        }
+        .cfs-top-brand {
+            font-size: 0.92rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            color: #7C2D12;
+            text-transform: uppercase;
+            display: block;
+        }
+        .cfs-top-sub {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #B45309;
+            display: block;
+        }
+        .cfs-header-rule {
+            margin: 6px 0 14px 0;
+            border: 0;
+            border-top: 2px solid #FFB343;
+        }
+        .portal-card {
+            background: linear-gradient(155deg, #FFFFFF 0%, #FFF8EC 100%);
+            border: 1px solid #FFC067;
+            border-top: 4px solid #FF7E00;
+            border-radius: 12px;
+            padding: 18px 18px 14px 18px;
+            min-height: 185px;
+            box-shadow: 0 3px 10px rgba(242, 133, 0, 0.10);
+            margin-bottom: 10px;
+        }
+        .portal-card-stub {
+            border-top-color: #ED9121;
+            background: linear-gradient(155deg, #FFFFFF 0%, #FFF3E0 100%);
+        }
+        .portal-card-ft {
+            border-top-color: #FF7518;
+            background: linear-gradient(155deg, #FFFFFF 0%, #FFF5EB 100%);
+        }
+        .portal-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #7C2D12;
+            margin-bottom: 8px;
+        }
+        .portal-desc {
+            font-size: 0.88rem;
+            color: #4B5563;
+            line-height: 1.45;
+        }
+        .obs-discreta {
+            font-size: 0.80rem;
+            font-style: italic;
+            color: #6b7280;
+            margin-top: -10px;
+            margin-bottom: 10px;
+            display: block;
+        }
+        div.stButton > button[kind="primary"],
+        div.stDownloadButton > button[kind="primary"] {
+            background: linear-gradient(135deg, #FF7E00 0%, #FF7518 100%);
+            border: 1px solid #F28500;
+            color: #FFFFFF;
+            font-weight: 600;
+        }
+        div.stButton > button[kind="primary"]:hover,
+        div.stDownloadButton > button[kind="primary"]:hover {
+            background: linear-gradient(135deg, #F28500 0%, #ED9121 100%);
+            border: 1px solid #B45309;
+            color: #FFFFFF;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def renderizar_cabecalho_cfs() -> None:
+    """Exibe o cabeçalho padrão da CFS com o logo no topo de todas as páginas."""
+    col_esq, col_dir = st.columns([4.5, 1.5], vertical_alignment="center")
+    with col_esq:
+        st.markdown(
+            "<div class='cfs-top-header'>"
+            "<span class='cfs-top-brand'>CFS • Camlin Fine Sciences</span>"
+            "<span class='cfs-top-sub'>Ecossistemas &amp; Fichas Técnicas</span>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+    with col_dir:
+        if os.path.exists(LOGO_PATH):
+            try:
+                st.image(LOGO_PATH, width=165)
+            except Exception:
+                st.markdown(
+                    "<div style='text-align:right; font-weight:800; color:#FF7E00;'>CFS</div>",
+                    unsafe_allow_html=True,
+                )
+        else:
+            st.markdown(
+                "<div style='text-align:right; font-weight:800; color:#FF7E00;'>CFS</div>",
+                unsafe_allow_html=True,
+            )
+    st.markdown("<hr class='cfs-header-rule'>", unsafe_allow_html=True)
+
+
+def _formatar_ao_sair_numero(
+    txt_key: str,
+    casas: int,
+    minimo: float,
+    vazio_inicial: bool,
+    padrao_valor: float,
+) -> None:
+    atual_txt = str(st.session_state.get(txt_key, "") or "").strip()
+    if vazio_inicial and atual_txt == "":
+        st.session_state[txt_key] = ""
+        return
+    padrao_calc = 0.0 if vazio_inicial else float(padrao_valor)
+    val = parse_numero_br(atual_txt, padrao=padrao_calc, minimo=minimo)
+    st.session_state[txt_key] = fmt_br(val, casas)
+
+
+def input_numero_br(
+    label: str,
+    valor_atual: float,
+    key: str,
+    casas: int = 2,
+    minimo: float = 0.0,
+    placeholder: str = "",
+    vazio_inicial: bool = False,
+) -> float:
+    txt_key = f"_txt_{key}"
+    if txt_key not in st.session_state:
+        if vazio_inicial and float(valor_atual) == 0.0:
+            st.session_state[txt_key] = ""
+        else:
+            st.session_state[txt_key] = fmt_br(float(valor_atual), casas)
+    digitado = st.text_input(
+        label,
+        key=txt_key,
+        placeholder=placeholder,
+        on_change=_formatar_ao_sair_numero,
+        args=(txt_key, casas, minimo, vazio_inicial, float(valor_atual)),
+    )
+    return parse_numero_br(digitado, padrao=0.0 if vazio_inicial else float(valor_atual), minimo=minimo)
+
+
+def input_inteiro_br(
+    label: str,
+    valor_atual: int,
+    key: str,
+    minimo: int = 0,
+    placeholder: str = "",
+    vazio_inicial: bool = False,
+) -> int:
+    txt_key = f"_txt_{key}"
+    if txt_key not in st.session_state:
+        if vazio_inicial and int(valor_atual) == 0:
+            st.session_state[txt_key] = ""
+        else:
+            st.session_state[txt_key] = fmt_br(float(valor_atual), 0)
+    digitado = st.text_input(
+        label,
+        key=txt_key,
+        placeholder=placeholder,
+        on_change=_formatar_ao_sair_numero,
+        args=(txt_key, 0, float(minimo), vazio_inicial, float(valor_atual)),
+    )
+    padrao_calc = 0.0 if vazio_inicial else float(valor_atual)
+    val = int(round(parse_numero_br(digitado, padrao=padrao_calc, minimo=float(minimo))))
+    return max(val, minimo)
+
+
+def obs_discreta(texto: str) -> None:
+    st.markdown(f'<span class="obs-discreta">{texto}</span>', unsafe_allow_html=True)
+
+
+def _set_ecossistema(ecossistema: str) -> None:
+    destino = ecossistema if ecossistema in ECOSSISTEMAS_VALIDOS else "portal"
+    st.session_state["ecossistema_ativo"] = destino
+    try:
+        st.query_params["eco"] = destino
+    except Exception:
+        pass
+
+
+def _ir_para_etapa(chave_estado: str, nova_etapa: int, etapas_lista: List[str], radio_key: str) -> None:
+    alvo = max(0, min(nova_etapa, len(etapas_lista) - 1))
+    st.session_state[chave_estado] = alvo
+    if 0 <= alvo < len(etapas_lista):
+        st.session_state[radio_key] = etapas_lista[alvo]
+
+
+def renderizar_barra_etapas(etapas: List[str], chave_estado: str, radio_key: str) -> int:
+    etapa_idx = max(0, min(int(st.session_state.get(chave_estado, 0)), len(etapas) - 1))
+    escolha = st.radio(
+        "Navegação das Etapas:",
+        options=etapas,
+        index=etapa_idx,
+        horizontal=True,
+        key=radio_key,
+    )
+    novo_idx = etapas.index(escolha)
+    st.session_state[chave_estado] = novo_idx
+    st.markdown("---")
+    return novo_idx
+
+
+def renderizar_setas_etapa(
+    chave_estado: str,
+    etapa_atual: int,
+    total_etapas: int,
+    etapas_lista: Optional[List[str]] = None,
+    radio_key: Optional[str] = None,
+) -> None:
+    st.markdown("---")
+    etapas_ref = etapas_lista or [f"Etapa {i}" for i in range(total_etapas)]
+    r_key = radio_key or f"radio_{chave_estado}"
+    c_ant, _, c_prox = st.columns([1.4, 3.2, 1.4])
+    with c_ant:
+        if etapa_atual > 0:
+            st.button(
+                "⬅️ Etapa Anterior",
+                key=f"btn_ant_{chave_estado}_{etapa_atual}",
+                use_container_width=True,
+                on_click=_ir_para_etapa,
+                args=(chave_estado, etapa_atual - 1, etapas_ref, r_key),
+            )
+    with c_prox:
+        if etapa_atual < total_etapas - 1:
+            st.button(
+                "Próxima Etapa ➡️",
+                key=f"btn_prox_{chave_estado}_{etapa_atual}",
+                type="primary",
+                use_container_width=True,
+                on_click=_ir_para_etapa,
+                args=(chave_estado, etapa_atual + 1, etapas_ref, r_key),
+            )
+
+
+def renderizar_etapa_cadastro_cliente(
+    ecossistema_label: str,
+    resumo_volume_str: str,
+    qtd_itens_cesta: int,
+) -> None:
+    st.header("Etapa 0: Cadastro Cliente & Consultor")
+
+    col_forn, col_cli = st.columns(2)
+    with col_forn:
+        st.subheader("👔 Dados do Fornecedor (Consultor CFS)")
+        st.session_state.consultor_nome = st.text_input(
+            "Nome do Consultor:",
+            value=st.session_state.consultor_nome,
+            placeholder="Ex.: Ítalo Ferreira",
+            key=f"cons_nome_{ecossistema_label}",
+        )
+        st.session_state.consultor_email = st.text_input(
+            "E-mail Corporativo:",
+            value=st.session_state.consultor_email,
+            placeholder="Ex.: nome.sobrenome@camlinfs.com",
+            key=f"cons_email_{ecossistema_label}",
+        )
+        st.session_state.consultor_telefone = st.text_input(
+            "Telefone / WhatsApp:",
+            value=st.session_state.consultor_telefone,
+            placeholder="Ex.: +55 (19) 99999-9999",
+            key=f"cons_tel_{ecossistema_label}",
+        )
+
+    with col_cli:
+        st.subheader("🏢 Dados do Cliente")
+        st.session_state.cliente_nome = st.text_input(
+            "Nome da Empresa / Cliente:",
+            value=st.session_state.cliente_nome,
+            placeholder="Ex.: Agroindustrial Brasil Ltda",
+            key=f"cli_nome_{ecossistema_label}",
+        )
+        st.session_state.cliente_cnpj = st.text_input(
+            "CNPJ:",
+            value=st.session_state.cliente_cnpj,
+            placeholder="Ex.: 00.000.000/0001-00",
+            key=f"cli_cnpj_{ecossistema_label}",
+        )
+        st.session_state.cliente_contato = st.text_input(
+            "Responsável (A/C):",
+            value=st.session_state.cliente_contato,
+            placeholder="Ex.: Thiago Soares",
+            key=f"cli_cont_{ecossistema_label}",
+        )
+        st.session_state.cliente_email = st.text_input(
+            "E-mail do Cliente:",
+            value=st.session_state.cliente_email,
+            placeholder="Ex.: contato@empresa.com.br",
+            key=f"cli_email_{ecossistema_label}",
+        )
+
+    st.markdown("---")
+    st.subheader("🗂️ Histórico de Simulações Salvas na Sessão")
+    if st.button(
+        "💾 Salvar Simulação Atual no Histórico",
+        type="primary",
+        key=f"save_crm_{ecossistema_label}",
+    ):
+        if not st.session_state.cliente_nome.strip():
+            st.warning("Informe o Nome da Empresa / Cliente antes de salvar no histórico.")
+        else:
+            st.session_state.crm_historico.append(
+                {
+                    "Data/Hora": datetime.now().strftime("%d/%m/%Y %H:%M"),
+                    "Ecossistema": ecossistema_label,
+                    "Consultor": st.session_state.consultor_nome.strip(),
+                    "Cliente": st.session_state.cliente_nome.strip(),
+                    "CNPJ": st.session_state.cliente_cnpj.strip(),
+                    "Volumes": resumo_volume_str,
+                    "Itens na Cesta": qtd_itens_cesta,
+                }
+            )
+            st.success(f"Simulação para '{st.session_state.cliente_nome}' salva no histórico.")
+
+    if st.session_state.crm_historico:
+        df_crm = pd.DataFrame(st.session_state.crm_historico)
+        st.dataframe(df_crm, use_container_width=True, hide_index=True)
+        st.download_button(
+            label="⬇️ Exportar Histórico (CSV)",
+            data=df_crm.to_csv(index=False).encode("utf-8-sig"),
+            file_name=f"historico_cfs_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
+            mime="text/csv",
+            key=f"csv_crm_{ecossistema_label}",
+        )
+    else:
+        st.info("Nenhuma simulação salva nesta sessão ainda. Preencha os dados do cliente e clique em salvar.")
+
+
+def renderizar_catalogo_ft(
+    df_produtos: pd.DataFrame,
+    df_garantias: pd.DataFrame,
+    prefixo_key: str,
+    mostrar_limite_regulatorio: bool = True,
+    expanded: bool = True,
+    ocultar_rev_data_ft: bool = False,
+) -> None:
+    with st.expander("🔍 Consultar Catálogo de FTs e Filtrar por Princípio Ativo", expanded=expanded):
+        if df_produtos.empty:
+            st.warning("Nenhum produto disponível na base. Clique em 'Atualizar Base' na barra lateral.")
+            return
+
+        cats_presentes = df_produtos["categoria"].dropna().unique().tolist()
+        cat_disp = [c for c in CATEGORIAS_OFICIAIS if c in cats_presentes] + [
+            c for c in sorted(cats_presentes) if c not in CATEGORIAS_OFICIAIS
+        ]
+        est_disp = sorted([e for e in df_produtos["estado_fisico"].dropna().unique().tolist() if e])
+        ativos_disp = (
+            sorted([a for a in df_garantias["ativo_padronizado"].dropna().unique().tolist() if a])
+            if not df_garantias.empty
+            else []
+        )
+
+        col_f1, col_f2, col_f3 = st.columns(3)
+        with col_f1:
+            f_cat = st.multiselect(
+                "Categoria / Linha:",
+                options=cat_disp,
+                default=cat_disp,
+                key=f"{prefixo_key}_f_cat",
+            )
+        with col_f2:
+            f_est = st.multiselect(
+                "Estado Físico:",
+                options=est_disp,
+                default=est_disp,
+                key=f"{prefixo_key}_f_est",
+            )
+        with col_f3:
+            f_ativos = st.multiselect(
+                "Conter Princípio(s) Ativo(s) (Match Exato):",
+                options=ativos_disp,
+                key=f"{prefixo_key}_f_atv",
+            )
+
+        df_ft_view = df_produtos.copy()
+        if f_cat:
+            df_ft_view = df_ft_view[df_ft_view["categoria"].isin(f_cat)]
+        if f_est:
+            df_ft_view = df_ft_view[df_ft_view["estado_fisico"].isin(f_est)]
+
+        if f_ativos and not df_garantias.empty:
+            ids_validos = set(df_ft_view["id_produto"].tolist())
+            for atv in f_ativos:
+                ids_com_ativo = set(
+                    df_garantias.loc[
+                        df_garantias["ativo_padronizado"] == atv, "id_produto"
+                    ].tolist()
+                )
+                ids_validos &= ids_com_ativo
+            df_ft_view = df_ft_view[df_ft_view["id_produto"].isin(ids_validos)]
+
+        colunas_exibicao = [
+            "categoria",
+            "produto",
+            "estado_fisico",
+            "garantias_resumo",
+        ]
+        if mostrar_limite_regulatorio:
+            colunas_exibicao.append("limite_regulatorio")
+        colunas_exibicao.append("composicao")
+        if not ocultar_rev_data_ft:
+            colunas_exibicao.extend(["ft_revisao", "ft_data"])
+
+        if df_ft_view.empty:
+            st.info("Nenhum produto corresponde aos filtros selecionados. Ajuste as categorias ou princípios ativos.")
+        else:
+            df_tabela = df_ft_view[colunas_exibicao].rename(
+                columns={
+                    "categoria": "Categoria",
+                    "produto": "Produto",
+                    "estado_fisico": "Estado Físico",
+                    "garantias_resumo": "Garantias Declaradas",
+                    "limite_regulatorio": "Limite Regulatório",
+                    "composicao": "Composição (Referência)",
+                    "ft_revisao": "Revisão FT",
+                    "ft_data": "Data FT",
+                }
+            )
+            st.dataframe(df_tabela, use_container_width=True, hide_index=True)
+            st.download_button(
+                label="⬇️ Exportar Catálogo Filtrado (CSV)",
+                data=df_tabela.to_csv(index=False).encode("utf-8-sig"),
+                file_name=f"catalogo_ft_{prefixo_key}_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
+                mime="text/csv",
+                key=f"{prefixo_key}_dl_ft_csv",
+            )
+
+
+def renderizar_bloco_pdf(
+    prefixo_key: str,
+    linhas_proposta_pdf: List[Dict[str, Any]],
+) -> None:
+    st.markdown("---")
+    st.subheader("📄 Emissão de Proposta Comercial em PDF (Padrão CFS)")
+
+    modo_proposta = st.radio(
+        "Formato da Tabela no PDF:",
+        [
+            "Comercial Enxuta (Produto, Qtd., Preço, Observação)",
+            "Técnica-Comercial (+ Dosagem kg/ton e Custo/ton USD)",
+        ],
+        horizontal=True,
+        key=f"{prefixo_key}_modo_pdf",
+    )
+    eh_tecnico = modo_proposta.startswith("Técnica")
+
+    cond1, cond2, cond3, cond4 = st.columns([1.2, 2.3, 1.5, 1.8])
+    with cond1:
+        st.session_state.incoterm = st.selectbox(
+            "Incoterm:",
+            options=["CIF", "FOB"],
+            index=0 if st.session_state.incoterm == "CIF" else 1,
+            key=f"{prefixo_key}_incoterm",
+        )
+    with cond2:
+        st.session_state.destino = st.text_input(
+            "Cidade / UF de Destino:",
+            value=st.session_state.destino,
+            placeholder="Ex.: Brasília/DF",
+            key=f"{prefixo_key}_destino",
+        )
+    with cond3:
+        st.session_state.expedicao_dias = input_inteiro_br(
+            "Expedição (dias úteis):",
+            int(st.session_state.expedicao_dias),
+            key=f"{prefixo_key}_exp_dias",
+            minimo=1,
+        )
+    with cond4:
+        st.session_state.validade_proposta = st.date_input(
+            "Validade da proposta:",
+            value=st.session_state.validade_proposta,
+            format="DD/MM/YYYY",
+            key=f"{prefixo_key}_validade",
+        )
+
+    cond5, cond6 = st.columns([1.5, 3.5])
+    with cond5:
+        st.session_state.pagamento = st.text_input(
+            "Condição de Pagamento:",
+            value=st.session_state.pagamento,
+            placeholder="Ex.: 30 dias",
+            key=f"{prefixo_key}_pagto",
+        )
+    with cond6:
+        st.session_state.obs_gerais_pdf = st.text_input(
+            "Observações Gerais (opcional):",
+            value=st.session_state.obs_gerais_pdf,
+            placeholder="Ex.: Faturamento em BRL pela PTAX venda do dia anterior.",
+            key=f"{prefixo_key}_obs_pdf",
+        )
+
+    pdf_bytes = gerar_pdf_proposta(
+        consultor_nome=st.session_state.consultor_nome,
+        consultor_email=st.session_state.consultor_email,
+        consultor_telefone=st.session_state.consultor_telefone,
+        cliente_nome=st.session_state.cliente_nome,
+        cliente_cnpj=st.session_state.cliente_cnpj,
+        cliente_contato=st.session_state.cliente_contato,
+        cliente_email=st.session_state.cliente_email,
+        incoterm=st.session_state.incoterm,
+        destino=st.session_state.destino,
+        expedicao_dias=int(st.session_state.expedicao_dias),
+        validade_str=st.session_state.validade_proposta.strftime("%d/%m/%Y"),
+        pagamento=st.session_state.pagamento,
+        obs_gerais=st.session_state.obs_gerais_pdf,
+        modo_tecnico=eh_tecnico,
+        linhas_proposta=linhas_proposta_pdf,
+    )
+
+    nome_arq_cli = (st.session_state.cliente_nome or "cliente").strip().replace(" ", "_")
+    st.download_button(
+        label="⬇️ Baixar Proposta Comercial (.PDF)",
+        data=pdf_bytes,
+        file_name=f"Proposta_Comercial_{prefixo_key}_{nome_arq_cli}_{datetime.now().strftime('%Y%m%d')}.pdf",
+        mime="application/pdf",
+        type="primary",
+        key=f"{prefixo_key}_dl_pdf",
+    )
+
+
+def renderizar_etapa_faturamento_compartilhada(
+    prefixo_key: str,
+    cesta: List[Dict[str, Any]],
+    volumes_ton: Dict[str, float],
+    mapa_produtos: Dict[str, Any],
+    df_garantias: pd.DataFrame,
+    chave_dimensao_1: str,
+    rotulo_dimensao_1: str,
+    chave_dimensao_2: Optional[str] = None,
+    rotulo_dimensao_2: Optional[str] = None,
+) -> None:
+    """Renderiza a Etapa 3 de faturamento, volume por Share % e proposta PDF de forma reutilizável."""
+    st.header("Etapa 3: Faturamento & Proposta (US$)")
+    if st.session_state.cliente_nome:
+        st.info(
+            f"👤 **Cliente Ativo:** {st.session_state.cliente_nome} "
+            f"(CNPJ: {st.session_state.cliente_cnpj or 'N/A'})"
+        )
+
+    if not cesta:
+        st.info("Nenhum item na cesta para faturamento. Adicione ou configure produtos na Etapa 2.")
+        return
+
+    linhas_financeiro: List[Dict[str, Any]] = []
+    linhas_proposta_pdf: List[Dict[str, Any]] = []
+    tot_vol_fat = 0.0
+    tot_fat_mensal = 0.0
+
+    for idx, item in enumerate(cesta):
+        dim1_val = str(item.get(chave_dimensao_1, ""))
+        dim2_val = str(item.get(chave_dimensao_2, "")) if chave_dimensao_2 else ""
+        vol_base = float(volumes_ton.get(dim1_val, 0.0))
+        dosagem = float(item.get("dosagem", 0.0))
+
+        info_p = mapa_produtos.get(item.get("produto", ""), {})
+        id_prod = str(info_p.get("id_produto", ""))
+        entrega = calcular_entrega_ativos_kg_ton(id_prod, dosagem, df_garantias)
+        ativos_curto = resumo_curto_ativo_pdf(id_prod, df_garantias)
+
+        subtitulo_dim = (
+            f"*(Espécie: {dim1_val} | Ponto: {dim2_val})*"
+            if chave_dimensao_2 and rotulo_dimensao_2
+            else f"*(em {dim1_val})*"
+        )
+
+        c_fin1, c_fin2, c_fin3, c_fin4 = st.columns([3, 2, 2, 3])
+        with c_fin1:
+            st.markdown(f"**{idx + 1}. {item.get('produto', '')}** {subtitulo_dim}")
+            st.caption(
+                f"Dosagem: {fmt_br(dosagem, 3)} kg/ton | {entrega['detalhe_texto']} | "
+                f"Obs: {item.get('observacao') or 'N/A'}"
+            )
+        with c_fin2:
+            item["preco_kg"] = input_numero_br(
+                f"Preço US$/kg (#{idx + 1}):",
+                float(item.get("preco_kg", 0.0)),
+                key=f"{prefixo_key}_preco_{item['id']}",
+                casas=2,
+                minimo=0.0,
+                placeholder="Ex.: 15,00",
+            )
+        with c_fin3:
+            item["share"] = st.slider(
+                f"Share % (#{idx + 1}):",
+                min_value=10,
+                max_value=100,
+                value=int(item.get("share", 100)),
+                step=10,
+                key=f"{prefixo_key}_share_{item['id']}",
+            )
+            fin_calc = calcular_financeiro_item(
+                vol_base_ton=vol_base,
+                dosagem_kg_ton=dosagem,
+                preco_kg=float(item["preco_kg"]),
+                share_pct=int(item["share"]),
+            )
+            st.caption(
+                f"📊 Volume Share: **{fmt_br(fin_calc['vol_share_ton'], 1)} ton** "
+                f"(de {fmt_br(vol_base, 1)} ton = {int(item['share'])}%)"
+            )
+
+        fin_calc = calcular_financeiro_item(
+            vol_base_ton=vol_base,
+            dosagem_kg_ton=dosagem,
+            preco_kg=float(item["preco_kg"]),
+            share_pct=int(item["share"]),
+        )
+        share = int(item["share"])
+        preco_kg = float(item["preco_kg"])
+        consumo_real_kg = fin_calc["consumo_real_kg"]
+        faturamento_item = fin_calc["faturamento_mensal"]
+        custo_ton_tratada = fin_calc["custo_ton_tratada"]
+
+        tot_vol_fat += consumo_real_kg
+        tot_fat_mensal += faturamento_item
+
+        with c_fin4:
+            st.metric(
+                label=f"Faturamento Item #{idx + 1}",
+                value=f"US$ {fmt_br(faturamento_item, 2)} /mês",
+                delta=f"Custo Tratamento: US$ {fmt_br(custo_ton_tratada, 2)} /ton",
+            )
+        st.markdown("---")
+
+        linha_fin: Dict[str, Any] = {rotulo_dimensao_1: dim1_val}
+        if rotulo_dimensao_2:
+            linha_fin[rotulo_dimensao_2] = dim2_val
+        linha_fin.update(
+            {
+                "Produto": item.get("produto", ""),
+                "Dosagem (kg/ton)": fmt_br(dosagem, 3),
+                "Entrega por Molécula": entrega["detalhe_texto"],
+                "Observação": item.get("observacao", ""),
+                "Custo Tratamento (US$/ton)": fmt_br(custo_ton_tratada, 2),
+                "Share (%)": f"{share}%",
+                "Volume Faturado (kg/mês)": fmt_br(consumo_real_kg, 2),
+                "Preço Unitário (US$/kg)": fmt_br(preco_kg, 2),
+                "Faturamento Mensal (US$)": fmt_br(faturamento_item, 2),
+                "Faturamento Anual (US$)": fmt_br(fin_calc["faturamento_anual"], 2),
+            }
+        )
+        linhas_financeiro.append(linha_fin)
+
+        nome_pdf = (
+            f"{item.get('produto', '')} ({ativos_curto})"
+            if ativos_curto
+            else str(item.get("produto", ""))
+        )
+        obs_fallback = (
+            f"{dim1_val} - {dim2_val}".strip(" -")
+            if chave_dimensao_2
+            else dim1_val
+        )
+        linhas_proposta_pdf.append(
+            {
+                "produto_pdf": nome_pdf,
+                "dosagem": dosagem,
+                "qtd_mensal": consumo_real_kg,
+                "preco_kg": preco_kg,
+                "custo_ton": custo_ton_tratada,
+                "obs_pdf": str(item.get("observacao", "")).strip() or obs_fallback,
+            }
+        )
+
+    df_fin = pd.DataFrame(linhas_financeiro)
+    st.subheader("💼 Resumo Executivo da Conta (US$)")
+    st.dataframe(df_fin, use_container_width=True, hide_index=True)
+    st.download_button(
+        label="⬇️ Exportar Resumo Financeiro (CSV)",
+        data=df_fin.to_csv(index=False).encode("utf-8-sig"),
+        file_name=f"resumo_financeiro_{prefixo_key}_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
+        mime="text/csv",
+        key=f"{prefixo_key}_dl_fin_csv",
+    )
+
+    r1, r2, r3 = st.columns(3)
+    r1.metric("Volume Total Faturado (com Share)", f"{fmt_br(tot_vol_fat, 1)} kg/mês")
+    r2.metric("Faturamento Mensal Consolidado", f"US$ {fmt_br(tot_fat_mensal, 2)}")
+    r3.metric("Potencial Anualizado da Conta", f"US$ {fmt_br(tot_fat_mensal * 12.0, 2)}")
+
+    renderizar_bloco_pdf(prefixo_key, linhas_proposta_pdf)
+
+
+# =============================================================================
+# [MÓDULO SUGERIDO: ecosystems.py] PORTAL HUB, ECOSSISTEMAS E CONSULTA FT
 # =============================================================================
 def inicializar_sessao(lista_produtos: List[str]) -> None:
     prod_inicial = lista_produtos[0] if lista_produtos else ""
@@ -923,342 +1512,6 @@ def inicializar_sessao(lista_produtos: List[str]) -> None:
         ]
 
 
-# =============================================================================
-# NAVEGAÇÃO (CALLBACK + QUERY_PARAMS SEM RERUN DUPLICADO)
-# =============================================================================
-def _set_ecossistema(ecossistema: str) -> None:
-    destino = ecossistema if ecossistema in ECOSSISTEMAS_VALIDOS else "portal"
-    st.session_state["ecossistema_ativo"] = destino
-    try:
-        st.query_params["eco"] = destino
-    except Exception:
-        pass
-
-
-def navegar_para(ecossistema: str) -> None:
-    _set_ecossistema(ecossistema)
-    st.rerun()
-
-
-def _ir_para_etapa(chave_estado: str, nova_etapa: int, etapas_lista: List[str], radio_key: str) -> None:
-    alvo = max(0, min(nova_etapa, len(etapas_lista) - 1))
-    st.session_state[chave_estado] = alvo
-    if 0 <= alvo < len(etapas_lista):
-        st.session_state[radio_key] = etapas_lista[alvo]
-
-
-def renderizar_setas_etapa(
-    chave_estado: str,
-    etapa_atual: int,
-    total_etapas: int,
-    etapas_lista: Optional[List[str]] = None,
-    radio_key: Optional[str] = None,
-) -> None:
-    st.markdown("---")
-    etapas_ref = etapas_lista or [f"Etapa {i}" for i in range(total_etapas)]
-    r_key = radio_key or f"radio_{chave_estado}"
-    c_ant, _, c_prox = st.columns([1.4, 3.2, 1.4])
-    with c_ant:
-        if etapa_atual > 0:
-            st.button(
-                "⬅️ Etapa Anterior",
-                key=f"btn_ant_{chave_estado}_{etapa_atual}",
-                use_container_width=True,
-                on_click=_ir_para_etapa,
-                args=(chave_estado, etapa_atual - 1, etapas_ref, r_key),
-            )
-    with c_prox:
-        if etapa_atual < total_etapas - 1:
-            st.button(
-                "Próxima Etapa ➡️",
-                key=f"btn_prox_{chave_estado}_{etapa_atual}",
-                type="primary",
-                use_container_width=True,
-                on_click=_ir_para_etapa,
-                args=(chave_estado, etapa_atual + 1, etapas_ref, r_key),
-            )
-
-
-# =============================================================================
-# COMPONENTES REUTILIZÁVEIS (CADASTRO CLIENTE, CONSULTA FT, PDF)
-# =============================================================================
-def renderizar_etapa_cadastro_cliente(
-    ecossistema_label: str,
-    resumo_volume_str: str,
-    qtd_itens_cesta: int,
-) -> None:
-    st.header("Etapa 0: Cadastro Cliente & Consultor")
-
-    col_forn, col_cli = st.columns(2)
-    with col_forn:
-        st.subheader("👔 Dados do Fornecedor (Consultor CFS)")
-        st.session_state.consultor_nome = st.text_input(
-            "Nome do Consultor:",
-            value=st.session_state.consultor_nome,
-            placeholder="Ítalo Ferreira",
-            key=f"cons_nome_{ecossistema_label}",
-        )
-        st.session_state.consultor_email = st.text_input(
-            "E-mail Corporativo:",
-            value=st.session_state.consultor_email,
-            placeholder="nome.sobrenome@camlinfs.com",
-            key=f"cons_email_{ecossistema_label}",
-        )
-        st.session_state.consultor_telefone = st.text_input(
-            "Telefone / WhatsApp:",
-            value=st.session_state.consultor_telefone,
-            placeholder="+55 (19) 99999-9999",
-            key=f"cons_tel_{ecossistema_label}",
-        )
-
-    with col_cli:
-        st.subheader("🏢 Dados do Cliente")
-        st.session_state.cliente_nome = st.text_input(
-            "Nome da Empresa / Cliente:",
-            value=st.session_state.cliente_nome,
-            placeholder="Ex.: Agroindustrial Brasil Ltda",
-            key=f"cli_nome_{ecossistema_label}",
-        )
-        st.session_state.cliente_cnpj = st.text_input(
-            "CNPJ:",
-            value=st.session_state.cliente_cnpj,
-            placeholder="00.000.000/0001-00",
-            key=f"cli_cnpj_{ecossistema_label}",
-        )
-        st.session_state.cliente_contato = st.text_input(
-            "Responsável (A/C):",
-            value=st.session_state.cliente_contato,
-            placeholder="Ex.: Thiago Soares",
-            key=f"cli_cont_{ecossistema_label}",
-        )
-        st.session_state.cliente_email = st.text_input(
-            "E-mail do Cliente:",
-            value=st.session_state.cliente_email,
-            placeholder="contato@empresa.com.br",
-            key=f"cli_email_{ecossistema_label}",
-        )
-
-    st.markdown("---")
-    st.subheader("🗂️ Histórico de Simulações Salvas na Sessão")
-    if st.button(
-        "💾 Salvar Simulação Atual no Histórico",
-        type="primary",
-        key=f"save_crm_{ecossistema_label}",
-    ):
-        if not st.session_state.cliente_nome.strip():
-            st.warning("Preencha o Nome da Empresa antes de salvar.")
-        else:
-            st.session_state.crm_historico.append(
-                {
-                    "Data/Hora": datetime.now().strftime("%d/%m/%Y %H:%M"),
-                    "Ecossistema": ecossistema_label,
-                    "Consultor": st.session_state.consultor_nome.strip(),
-                    "Cliente": st.session_state.cliente_nome.strip(),
-                    "CNPJ": st.session_state.cliente_cnpj.strip(),
-                    "Volumes": resumo_volume_str,
-                    "Itens na Cesta": qtd_itens_cesta,
-                }
-            )
-            st.success(f"Simulação para '{st.session_state.cliente_nome}' salva no histórico.")
-
-    if st.session_state.crm_historico:
-        df_crm = pd.DataFrame(st.session_state.crm_historico)
-        st.dataframe(df_crm, use_container_width=True, hide_index=True)
-        st.download_button(
-            label="⬇️ Exportar Histórico (CSV)",
-            data=df_crm.to_csv(index=False).encode("utf-8-sig"),
-            file_name=f"historico_cfs_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
-            mime="text/csv",
-            key=f"csv_crm_{ecossistema_label}",
-        )
-    else:
-        st.info("Nenhuma simulação salva nesta sessão ainda.")
-
-
-def renderizar_catalogo_ft(
-    df_produtos: pd.DataFrame,
-    df_garantias: pd.DataFrame,
-    prefixo_key: str,
-    mostrar_limite_regulatorio: bool = True,
-    expanded: bool = True,
-    ocultar_rev_data_ft: bool = False,
-) -> None:
-    with st.expander("🔍 Consultar Catálogo de FTs e Filtrar por Princípio Ativo", expanded=expanded):
-        cats_presentes = df_produtos["categoria"].dropna().unique().tolist()
-        cat_disp = [c for c in CATEGORIAS_OFICIAIS if c in cats_presentes] + [
-            c for c in sorted(cats_presentes) if c not in CATEGORIAS_OFICIAIS
-        ]
-        est_disp = sorted([e for e in df_produtos["estado_fisico"].dropna().unique().tolist() if e])
-        ativos_disp = sorted([a for a in df_garantias["ativo_padronizado"].dropna().unique().tolist() if a])
-
-        col_f1, col_f2, col_f3 = st.columns(3)
-        with col_f1:
-            f_cat = st.multiselect(
-                "Categoria / Linha:",
-                options=cat_disp,
-                default=cat_disp,
-                key=f"{prefixo_key}_f_cat",
-            )
-        with col_f2:
-            f_est = st.multiselect(
-                "Estado Físico:",
-                options=est_disp,
-                default=est_disp,
-                key=f"{prefixo_key}_f_est",
-            )
-        with col_f3:
-            f_ativos = st.multiselect(
-                "Conter Princípio(s) Ativo(s) (Match Exato):",
-                options=ativos_disp,
-                key=f"{prefixo_key}_f_atv",
-            )
-
-        df_ft_view = df_produtos.copy()
-        if f_cat:
-            df_ft_view = df_ft_view[df_ft_view["categoria"].isin(f_cat)]
-        if f_est:
-            df_ft_view = df_ft_view[df_ft_view["estado_fisico"].isin(f_est)]
-
-        if f_ativos:
-            ids_validos = set(df_ft_view["id_produto"].tolist())
-            for atv in f_ativos:
-                ids_com_ativo = set(
-                    df_garantias.loc[
-                        df_garantias["ativo_padronizado"] == atv, "id_produto"
-                    ].tolist()
-                )
-                ids_validos &= ids_com_ativo
-            df_ft_view = df_ft_view[df_ft_view["id_produto"].isin(ids_validos)]
-
-        colunas_exibicao = [
-            "categoria",
-            "produto",
-            "estado_fisico",
-            "garantias_resumo",
-        ]
-        if mostrar_limite_regulatorio:
-            colunas_exibicao.append("limite_regulatorio")
-        colunas_exibicao.append("composicao")
-        if not ocultar_rev_data_ft:
-            colunas_exibicao.extend(["ft_revisao", "ft_data"])
-
-        if df_ft_view.empty:
-            st.warning("Nenhum produto encontrado com a combinação de filtros selecionada.")
-        else:
-            st.dataframe(
-                df_ft_view[colunas_exibicao].rename(
-                    columns={
-                        "categoria": "Categoria",
-                        "produto": "Produto",
-                        "estado_fisico": "Estado Físico",
-                        "garantias_resumo": "Garantias Declaradas",
-                        "limite_regulatorio": "Limite Regulatório",
-                        "composicao": "Composição (Referência)",
-                        "ft_revisao": "Revisão FT",
-                        "ft_data": "Data FT",
-                    }
-                ),
-                use_container_width=True,
-                hide_index=True,
-            )
-
-
-def renderizar_bloco_pdf(
-    prefixo_key: str,
-    linhas_proposta_pdf: List[Dict[str, Any]],
-) -> None:
-    st.markdown("---")
-    st.subheader("📄 Emissão de Proposta Comercial em PDF (Padrão CFS)")
-
-    modo_proposta = st.radio(
-        "Formato da Tabela no PDF:",
-        [
-            "Comercial Enxuta (Produto, Qtd., Preço, Observação)",
-            "Técnica-Comercial (+ Dosagem kg/ton e Custo/ton USD)",
-        ],
-        horizontal=True,
-        key=f"{prefixo_key}_modo_pdf",
-    )
-    eh_tecnico = modo_proposta.startswith("Técnica")
-
-    cond1, cond2, cond3, cond4 = st.columns([1.2, 2.3, 1.5, 1.8])
-    with cond1:
-        st.session_state.incoterm = st.selectbox(
-            "Incoterm:",
-            options=["CIF", "FOB"],
-            index=0 if st.session_state.incoterm == "CIF" else 1,
-            key=f"{prefixo_key}_incoterm",
-        )
-    with cond2:
-        st.session_state.destino = st.text_input(
-            "Cidade / UF de Destino:",
-            value=st.session_state.destino,
-            placeholder="Ex.: Brasília/DF",
-            key=f"{prefixo_key}_destino",
-        )
-    with cond3:
-        st.session_state.expedicao_dias = input_inteiro_br(
-            "Expedição (dias úteis):",
-            int(st.session_state.expedicao_dias),
-            key=f"{prefixo_key}_exp_dias",
-            minimo=1,
-        )
-    with cond4:
-        st.session_state.validade_proposta = st.date_input(
-            "Validade da proposta:",
-            value=st.session_state.validade_proposta,
-            format="DD/MM/YYYY",
-            key=f"{prefixo_key}_validade",
-        )
-
-    cond5, cond6 = st.columns([1.5, 3.5])
-    with cond5:
-        st.session_state.pagamento = st.text_input(
-            "Condição de Pagamento:",
-            value=st.session_state.pagamento,
-            placeholder="Ex.: 30 dias",
-            key=f"{prefixo_key}_pagto",
-        )
-    with cond6:
-        st.session_state.obs_gerais_pdf = st.text_input(
-            "Observações Gerais (opcional):",
-            value=st.session_state.obs_gerais_pdf,
-            placeholder="Ex.: Faturamento em BRL pela PTAX venda do dia anterior.",
-            key=f"{prefixo_key}_obs_pdf",
-        )
-
-    pdf_bytes = gerar_pdf_proposta(
-        consultor_nome=st.session_state.consultor_nome,
-        consultor_email=st.session_state.consultor_email,
-        consultor_telefone=st.session_state.consultor_telefone,
-        cliente_nome=st.session_state.cliente_nome,
-        cliente_cnpj=st.session_state.cliente_cnpj,
-        cliente_contato=st.session_state.cliente_contato,
-        cliente_email=st.session_state.cliente_email,
-        incoterm=st.session_state.incoterm,
-        destino=st.session_state.destino,
-        expedicao_dias=int(st.session_state.expedicao_dias),
-        validade_str=st.session_state.validade_proposta.strftime("%d/%m/%Y"),
-        pagamento=st.session_state.pagamento,
-        obs_gerais=st.session_state.obs_gerais_pdf,
-        modo_tecnico=eh_tecnico,
-        linhas_proposta=linhas_proposta_pdf,
-    )
-
-    nome_arq_cli = (st.session_state.cliente_nome or "cliente").strip().replace(" ", "_")
-    st.download_button(
-        label="⬇️ Baixar Proposta Comercial (.PDF)",
-        data=pdf_bytes,
-        file_name=f"Proposta_Comercial_{prefixo_key}_{nome_arq_cli}_{datetime.now().strftime('%Y%m%d')}.pdf",
-        mime="application/pdf",
-        type="primary",
-        key=f"{prefixo_key}_dl_pdf",
-    )
-
-
-# =============================================================================
-# TELA INICIAL: PORTAL DE ECOSSISTEMAS (HUB CENTRAL)
-# =============================================================================
 def renderizar_portal_hub(df_produtos: pd.DataFrame, df_garantias: pd.DataFrame) -> None:
     st.title("🌐 Portal Comercial & Técnico CFS")
     st.markdown("Selecione o ecossistema operacional ou acesse a consulta rápida de Fichas Técnicas:")
@@ -1373,15 +1626,13 @@ def renderizar_portal_hub(df_produtos: pd.DataFrame, df_garantias: pd.DataFrame)
         st.button(
             "Abrir FFO Suínos ➡️",
             key="card_btn_sui",
+            type="primary",
             use_container_width=True,
             on_click=_set_ecossistema,
             args=("ffo_suinos",),
         )
 
 
-# =============================================================================
-# ECOSSISTEMA 1: AVICULTURA
-# =============================================================================
 def renderizar_ecossistema_avicultura(
     df_produtos: pd.DataFrame,
     df_garantias: pd.DataFrame,
@@ -1410,19 +1661,9 @@ def renderizar_ecossistema_avicultura(
         "2. Produtos & Dosagens",
         "3. Faturamento & Proposta",
     ]
-    etapa_idx = int(st.session_state.aves_etapa)
-    escolha = st.radio(
-        "Navegação das Etapas:",
-        options=etapas,
-        index=etapa_idx,
-        horizontal=True,
-        key="radio_aves_etapa",
-    )
-    st.session_state.aves_etapa = etapas.index(escolha)
+    etapa_atual = renderizar_barra_etapas(etapas, "aves_etapa", "radio_aves_etapa")
 
-    st.markdown("---")
-
-    if st.session_state.aves_etapa == 0:
+    if etapa_atual == 0:
         resumo_vol = (
             f"Ração: {fmt_br(volumes['Fábrica de Ração'], 1)} t | "
             f"MP FFO: {fmt_br(volumes['Matéria-Prima Bruta FFO'], 1)} t"
@@ -1430,7 +1671,7 @@ def renderizar_ecossistema_avicultura(
         renderizar_etapa_cadastro_cliente("Avicultura", resumo_vol, len(st.session_state.aves_cesta))
         renderizar_setas_etapa("aves_etapa", 0, 4, etapas, "radio_aves_etapa")
 
-    elif st.session_state.aves_etapa == 1:
+    elif etapa_atual == 1:
         st.header("Etapa 1: Cálculo de Produção de Ração & FFO")
         if st.session_state.cliente_nome:
             st.info(f"👤 **Cliente Ativo:** {st.session_state.cliente_nome}")
@@ -1454,12 +1695,14 @@ def renderizar_ecossistema_avicultura(
                     key="aves_dia_in",
                     casas=0,
                     minimo=1.0,
+                    placeholder="Ex.: 50.000",
                 )
                 st.session_state.dias_mes = input_inteiro_br(
                     "Dias de Operação / Mês:",
                     int(st.session_state.dias_mes),
                     key="aves_dias_mes_in",
                     minimo=1,
+                    placeholder="Ex.: 25",
                 )
             elif st.session_state.tipo_gatilho == "Produção de Ração":
                 st.session_state.racao_input = input_numero_br(
@@ -1468,6 +1711,7 @@ def renderizar_ecossistema_avicultura(
                     key="aves_racao_in",
                     casas=1,
                     minimo=1.0,
+                    placeholder="Ex.: 7.500,0",
                 )
             else:
                 st.session_state.mp_input = input_numero_br(
@@ -1476,6 +1720,7 @@ def renderizar_ecossistema_avicultura(
                     key="aves_mp_in",
                     casas=1,
                     minimo=1.0,
+                    placeholder="Ex.: 3.750,0",
                 )
 
         with col2:
@@ -1565,7 +1810,7 @@ def renderizar_ecossistema_avicultura(
 
         renderizar_setas_etapa("aves_etapa", 1, 4, etapas, "radio_aves_etapa")
 
-    elif st.session_state.aves_etapa == 2:
+    elif etapa_atual == 2:
         st.header("Etapa 2: Produtos & Dosagens")
         if st.session_state.cliente_nome:
             st.info(f"👤 **Cliente Ativo:** {st.session_state.cliente_nome}")
@@ -1611,6 +1856,7 @@ def renderizar_ecossistema_avicultura(
                     key=f"aves_dose_{item['id']}",
                     casas=3,
                     minimo=0.0,
+                    placeholder="Ex.: 0,500",
                 )
             with c4:
                 item["observacao"] = st.text_input(
@@ -1710,119 +1956,19 @@ def renderizar_ecossistema_avicultura(
 
         renderizar_setas_etapa("aves_etapa", 2, 4, etapas, "radio_aves_etapa")
 
-    elif st.session_state.aves_etapa == 3:
-        st.header("Etapa 3: Faturamento & Proposta (US$)")
-        if st.session_state.cliente_nome:
-            st.info(
-                f"👤 **Cliente Ativo:** {st.session_state.cliente_nome} "
-                f"(CNPJ: {st.session_state.cliente_cnpj or 'N/A'})"
-            )
-
-        linhas_financeiro: List[Dict[str, Any]] = []
-        linhas_proposta_pdf: List[Dict[str, Any]] = []
-        tot_vol_fat = 0.0
-        tot_fat_mensal = 0.0
-
-        for idx, item in enumerate(st.session_state.aves_cesta):
-            vol_base = float(volumes.get(item["matriz"], 0.0))
-            dosagem = float(item["dosagem"])
-            consumo_kg_100 = vol_base * dosagem
-
-            info_p = mapa_produtos.get(item["produto"], {})
-            id_prod = str(info_p.get("id_produto", ""))
-            entrega = calcular_entrega_ativos_kg_ton(id_prod, dosagem, df_garantias)
-            ativos_curto = resumo_curto_ativo_pdf(id_prod, df_garantias)
-
-            c_fin1, c_fin2, c_fin3, c_fin4 = st.columns([3, 2, 2, 3])
-            with c_fin1:
-                st.markdown(f"**{idx + 1}. {item['produto']}** *(em {item['matriz']})*")
-                st.caption(
-                    f"Dosagem: {fmt_br(dosagem, 3)} kg/ton | {entrega['detalhe_texto']} | "
-                    f"Obs: {item.get('observacao') or 'N/A'}"
-                )
-            with c_fin2:
-                item["preco_kg"] = input_numero_br(
-                    f"Preço US$/kg (#{idx + 1}):",
-                    float(item.get("preco_kg", 15.0)),
-                    key=f"aves_preco_{item['id']}",
-                    casas=2,
-                    minimo=0.0,
-                )
-            with c_fin3:
-                item["share"] = st.slider(
-                    f"Share % (#{idx + 1}):",
-                    min_value=10,
-                    max_value=100,
-                    value=int(item.get("share", 100)),
-                    step=10,
-                    key=f"aves_share_{item['id']}",
-                )
-
-            preco_kg = float(item["preco_kg"])
-            share = int(item["share"])
-            consumo_real_kg = consumo_kg_100 * (share / 100.0)
-            faturamento_item = consumo_real_kg * preco_kg
-            custo_ton_tratada = dosagem * preco_kg
-
-            tot_vol_fat += consumo_real_kg
-            tot_fat_mensal += faturamento_item
-
-            with c_fin4:
-                st.metric(
-                    label=f"Faturamento Item #{idx + 1}",
-                    value=f"US$ {fmt_br(faturamento_item, 2)} /mês",
-                    delta=f"Custo Tratamento: US$ {fmt_br(custo_ton_tratada, 2)} /ton",
-                )
-            st.markdown("---")
-
-            linhas_financeiro.append(
-                {
-                    "Matriz": item["matriz"],
-                    "Produto": item["produto"],
-                    "Dosagem (kg/ton)": fmt_br(dosagem, 3),
-                    "Entrega por Molécula": entrega["detalhe_texto"],
-                    "Observação": item.get("observacao", ""),
-                    "Custo Tratamento (US$/ton)": fmt_br(custo_ton_tratada, 2),
-                    "Share (%)": f"{share}%",
-                    "Volume Faturado (kg/mês)": fmt_br(consumo_real_kg, 2),
-                    "Preço Unitário (US$/kg)": fmt_br(preco_kg, 2),
-                    "Faturamento Mensal (US$)": fmt_br(faturamento_item, 2),
-                    "Faturamento Anual (US$)": fmt_br(faturamento_item * 12.0, 2),
-                }
-            )
-
-            nome_pdf = f"{item['produto']} ({ativos_curto})" if ativos_curto else item["produto"]
-            obs_pdf_item = (
-                item.get("observacao", "").strip()
-                or f"{item.get('especie', '')} - {item.get('ponto', '')}".strip(" -")
-            )
-            linhas_proposta_pdf.append(
-                {
-                    "produto_pdf": nome_pdf,
-                    "dosagem": dosagem,
-                    "qtd_mensal": consumo_real_kg,
-                    "preco_kg": preco_kg,
-                    "custo_ton": custo_ton_tratada,
-                    "obs_pdf": obs_pdf_item,
-                }
-            )
-
-        df_fin = pd.DataFrame(linhas_financeiro)
-        st.subheader("💼 Resumo Executivo da Conta (US$)")
-        st.dataframe(df_fin, use_container_width=True, hide_index=True)
-
-        r1, r2, r3 = st.columns(3)
-        r1.metric("Volume Total Faturado (com Share)", f"{fmt_br(tot_vol_fat, 1)} kg/mês")
-        r2.metric("Faturamento Mensal Consolidado", f"US$ {fmt_br(tot_fat_mensal, 2)}")
-        r3.metric("Potencial Anualizado da Conta", f"US$ {fmt_br(tot_fat_mensal * 12.0, 2)}")
-
-        renderizar_bloco_pdf("Avicultura", linhas_proposta_pdf)
+    elif etapa_atual == 3:
+        renderizar_etapa_faturamento_compartilhada(
+            prefixo_key="Avicultura",
+            cesta=st.session_state.aves_cesta,
+            volumes_ton=volumes,
+            mapa_produtos=mapa_produtos,
+            df_garantias=df_garantias,
+            chave_dimensao_1="matriz",
+            rotulo_dimensao_1="Matriz",
+        )
         renderizar_setas_etapa("aves_etapa", 3, 4, etapas, "radio_aves_etapa")
 
 
-# =============================================================================
-# ECOSSISTEMA 2: FÁBRICA DE RAÇÃO COMERCIAL
-# =============================================================================
 def sincronizar_especies_cesta_fabrica(lista_produtos: List[str]) -> None:
     especies_validas = [
         e
@@ -1872,17 +2018,7 @@ def renderizar_ecossistema_fabrica_racao(
         "2. Produtos & Dosagens",
         "3. Faturamento & Proposta",
     ]
-    etapa_idx = int(st.session_state.fab_etapa)
-    escolha = st.radio(
-        "Navegação das Etapas:",
-        options=etapas,
-        index=etapa_idx,
-        horizontal=True,
-        key="radio_fab_etapa",
-    )
-    st.session_state.fab_etapa = etapas.index(escolha)
-
-    st.markdown("---")
+    etapa_atual = renderizar_barra_etapas(etapas, "fab_etapa", "radio_fab_etapa")
 
     vol_por_especie: Dict[str, int] = {}
     for esp in st.session_state.fab_especies:
@@ -1892,13 +2028,14 @@ def renderizar_ecossistema_fabrica_racao(
             vol_por_especie[nome_e] = vol_por_especie.get(nome_e, 0) + vol_e
     vol_total_fabrica = sum(vol_por_especie.values())
     vol_por_especie["Total Fábrica de Ração"] = vol_total_fabrica
+    volumes_ton_fabrica = {k: float(v) for k, v in vol_por_especie.items()}
 
-    if st.session_state.fab_etapa == 0:
+    if etapa_atual == 0:
         resumo_vol = f"Total Fábrica: {fmt_br(float(vol_total_fabrica), 0)} ton/mês"
         renderizar_etapa_cadastro_cliente("Fabrica_Racao", resumo_vol, len(st.session_state.fab_cesta))
         renderizar_setas_etapa("fab_etapa", 0, 4, etapas, "radio_fab_etapa")
 
-    elif st.session_state.fab_etapa == 1:
+    elif etapa_atual == 1:
         st.header("Etapa 1: Produção")
         if st.session_state.cliente_nome:
             st.info(f"👤 **Cliente Ativo:** {st.session_state.cliente_nome}")
@@ -1913,6 +2050,7 @@ def renderizar_ecossistema_fabrica_racao(
                     int(mist["capacidade_kg"]),
                     key=f"fab_mist_cap_{mist['id']}",
                     minimo=0,
+                    placeholder="Ex.: 2.000",
                 )
             with cm2:
                 mist["observacao"] = st.text_input(
@@ -1978,7 +2116,7 @@ def renderizar_ecossistema_fabrica_racao(
                     int(esp.get("volume", 0)),
                     key=f"fab_esp_vol_{esp['id']}",
                     minimo=0,
-                    placeholder="Ex.: 5000",
+                    placeholder="Ex.: 5.000",
                     vazio_inicial=True,
                 )
             with ce3:
@@ -2030,7 +2168,7 @@ def renderizar_ecossistema_fabrica_racao(
 
         renderizar_setas_etapa("fab_etapa", 1, 4, etapas, "radio_fab_etapa")
 
-    elif st.session_state.fab_etapa == 2:
+    elif etapa_atual == 2:
         st.header("Etapa 2: Produtos & Dosagens")
         if st.session_state.cliente_nome:
             st.info(f"👤 **Cliente Ativo:** {st.session_state.cliente_nome}")
@@ -2044,6 +2182,11 @@ def renderizar_ecossistema_fabrica_racao(
         )
         if resumo_tags:
             st.caption(f"🌾 **Espécies carregadas da Etapa 1:** {resumo_tags}")
+        else:
+            st.warning(
+                "Nenhuma espécie com volume maior que zero foi informada na Etapa 1. "
+                "Volte à Etapa 1 para cadastrar espécie e volume ou selecione manualmente abaixo."
+            )
 
         renderizar_catalogo_ft(
             df_produtos,
@@ -2127,6 +2270,7 @@ def renderizar_ecossistema_fabrica_racao(
                     key=f"fab_c_dose_{item['id']}",
                     casas=3,
                     minimo=0.0,
+                    placeholder="Ex.: 0,500",
                 )
             with c5:
                 item["observacao"] = st.text_input(
@@ -2229,118 +2373,21 @@ def renderizar_ecossistema_fabrica_racao(
 
         renderizar_setas_etapa("fab_etapa", 2, 4, etapas, "radio_fab_etapa")
 
-    elif st.session_state.fab_etapa == 3:
-        st.header("Etapa 3: Faturamento & Proposta (US$)")
-        if st.session_state.cliente_nome:
-            st.info(
-                f"👤 **Cliente Ativo:** {st.session_state.cliente_nome} "
-                f"(CNPJ: {st.session_state.cliente_cnpj or 'N/A'})"
-            )
-
-        linhas_financeiro: List[Dict[str, Any]] = []
-        linhas_proposta_pdf: List[Dict[str, Any]] = []
-        tot_vol_fat = 0.0
-        tot_fat_mensal = 0.0
-
-        for idx, item in enumerate(st.session_state.fab_cesta):
-            vol_base = float(vol_por_especie.get(item["especie"], 0))
-            dosagem = float(item["dosagem"])
-            consumo_kg_100 = vol_base * dosagem
-
-            info_p = mapa_produtos.get(item["produto"], {})
-            id_prod = str(info_p.get("id_produto", ""))
-            entrega = calcular_entrega_ativos_kg_ton(id_prod, dosagem, df_garantias)
-            ativos_curto = resumo_curto_ativo_pdf(id_prod, df_garantias)
-
-            c_fin1, c_fin2, c_fin3, c_fin4 = st.columns([3, 2, 2, 3])
-            with c_fin1:
-                st.markdown(
-                    f"**{idx + 1}. {item['produto']}** *(Espécie: {item['especie']} | Ponto: {item['ponto']})*"
-                )
-                st.caption(
-                    f"Dosagem: {fmt_br(dosagem, 3)} kg/ton | {entrega['detalhe_texto']} | "
-                    f"Obs: {item.get('observacao') or 'N/A'}"
-                )
-            with c_fin2:
-                item["preco_kg"] = input_numero_br(
-                    f"Preço US$/kg (#{idx + 1}):",
-                    float(item.get("preco_kg", 0.0)),
-                    key=f"fab_preco_{item['id']}",
-                    casas=2,
-                    minimo=0.0,
-                )
-            with c_fin3:
-                item["share"] = st.slider(
-                    f"Share % (#{idx + 1}):",
-                    min_value=10,
-                    max_value=100,
-                    value=int(item.get("share", 100)),
-                    step=10,
-                    key=f"fab_share_{item['id']}",
-                )
-
-            preco_kg = float(item["preco_kg"])
-            share = int(item["share"])
-            consumo_real_kg = consumo_kg_100 * (share / 100.0)
-            faturamento_item = consumo_real_kg * preco_kg
-            custo_ton_tratada = dosagem * preco_kg
-
-            tot_vol_fat += consumo_real_kg
-            tot_fat_mensal += faturamento_item
-
-            with c_fin4:
-                st.metric(
-                    label=f"Faturamento Item #{idx + 1}",
-                    value=f"US$ {fmt_br(faturamento_item, 2)} /mês",
-                    delta=f"Custo Tratamento: US$ {fmt_br(custo_ton_tratada, 2)} /ton",
-                )
-            st.markdown("---")
-
-            linhas_financeiro.append(
-                {
-                    "Espécie": item["especie"],
-                    "Ponto": item["ponto"],
-                    "Produto": item["produto"],
-                    "Dosagem (kg/ton)": fmt_br(dosagem, 3),
-                    "Entrega por Molécula": entrega["detalhe_texto"],
-                    "Observação": item.get("observacao", ""),
-                    "Custo Tratamento (US$/ton)": fmt_br(custo_ton_tratada, 2),
-                    "Share (%)": f"{share}%",
-                    "Volume Faturado (kg/mês)": fmt_br(consumo_real_kg, 2),
-                    "Preço Unitário (US$/kg)": fmt_br(preco_kg, 2),
-                    "Faturamento Mensal (US$)": fmt_br(faturamento_item, 2),
-                    "Faturamento Anual (US$)": fmt_br(faturamento_item * 12.0, 2),
-                }
-            )
-
-            nome_pdf = f"{item['produto']} ({ativos_curto})" if ativos_curto else item["produto"]
-            linhas_proposta_pdf.append(
-                {
-                    "produto_pdf": nome_pdf,
-                    "dosagem": dosagem,
-                    "qtd_mensal": consumo_real_kg,
-                    "preco_kg": preco_kg,
-                    "custo_ton": custo_ton_tratada,
-                    "obs_pdf": item.get("observacao", "").strip() or item["matriz"],
-                }
-            )
-
-        df_fin = pd.DataFrame(linhas_financeiro)
-        st.subheader("💼 Resumo Executivo da Conta (US$)")
-        st.dataframe(df_fin, use_container_width=True, hide_index=True)
-
-        r1, r2, r3 = st.columns(3)
-        r1.metric("Volume Total Faturado (com Share)", f"{fmt_br(tot_vol_fat, 1)} kg/mês")
-        r2.metric("Faturamento Mensal Consolidado", f"US$ {fmt_br(tot_fat_mensal, 2)}")
-        r3.metric("Potencial Anualizado da Conta", f"US$ {fmt_br(tot_fat_mensal * 12.0, 2)}")
-
-        renderizar_bloco_pdf("Fabrica_Racao", linhas_proposta_pdf)
+    elif etapa_atual == 3:
+        renderizar_etapa_faturamento_compartilhada(
+            prefixo_key="Fabrica_Racao",
+            cesta=st.session_state.fab_cesta,
+            volumes_ton=volumes_ton_fabrica,
+            mapa_produtos=mapa_produtos,
+            df_garantias=df_garantias,
+            chave_dimensao_1="especie",
+            rotulo_dimensao_1="Espécie",
+            chave_dimensao_2="ponto",
+            rotulo_dimensao_2="Ponto",
+        )
         renderizar_setas_etapa("fab_etapa", 3, 4, etapas, "radio_fab_etapa")
 
 
-# =============================================================================
-# ECOSSISTEMAS 3 & 4: FFO BOVINOS E FFO SUÍNOS (ESTRUTURA PROVISÓRIA)
-# =============================================================================
 def renderizar_ecossistema_ffo_provisorio(
     tipo: str,
     df_produtos: pd.DataFrame,
@@ -2354,6 +2401,7 @@ def renderizar_ecossistema_ffo_provisorio(
     etapa_key = f"{prefixo}_etapa"
     cesta_key = f"{prefixo}_cesta"
     next_id_key = f"{prefixo}_next_id"
+    radio_key = f"radio_{prefixo}_etapa"
 
     st.title(titulo)
     st.warning("⚠️ **Módulo em Base Provisória:** estrutura demonstrativa para simulação de volumes, dosagens em kg/ton, ppm e proposta em US$.")
@@ -2364,17 +2412,7 @@ def renderizar_ecossistema_ffo_provisorio(
         "2. Produtos & Dosagens",
         "3. Faturamento & Proposta",
     ]
-    etapa_idx = int(st.session_state[etapa_key])
-    escolha = st.radio(
-        "Navegação das Etapas:",
-        options=etapas,
-        index=etapa_idx,
-        horizontal=True,
-        key=f"radio_{prefixo}_etapa",
-    )
-    st.session_state[etapa_key] = etapas.index(escolha)
-
-    st.markdown("---")
+    etapa_atual = renderizar_barra_etapas(etapas, etapa_key, radio_key)
 
     if eh_bov:
         mp = float(st.session_state.bov_mp_ton)
@@ -2393,16 +2431,16 @@ def renderizar_ecossistema_ffo_provisorio(
             "Farinha de Sangue Suína": mp * (float(st.session_state.sui_rend_sangue) / 100.0),
         }
 
-    if st.session_state[etapa_key] == 0:
+    if etapa_atual == 0:
         resumo_vol = f"MP FFO: {fmt_br(mp, 1)} ton/mês"
         renderizar_etapa_cadastro_cliente(
             "FFO_Bovinos" if eh_bov else "FFO_Suinos",
             resumo_vol,
             len(st.session_state[cesta_key]),
         )
-        renderizar_setas_etapa(etapa_key, 0, 4, etapas, f"radio_{prefixo}_etapa")
+        renderizar_setas_etapa(etapa_key, 0, 4, etapas, radio_key)
 
-    elif st.session_state[etapa_key] == 1:
+    elif etapa_atual == 1:
         st.header("Etapa 1: Dimensionamento de Matéria-Prima e Subprodutos (Provisório)")
         col1, col2 = st.columns(2)
         with col1:
@@ -2489,9 +2527,9 @@ def renderizar_ecossistema_ffo_provisorio(
         for i, (nome_m, val_m) in enumerate(volumes.items()):
             cols_v[i].metric(nome_m, f"{fmt_br(val_m, 1)} ton")
 
-        renderizar_setas_etapa(etapa_key, 1, 4, etapas, f"radio_{prefixo}_etapa")
+        renderizar_setas_etapa(etapa_key, 1, 4, etapas, radio_key)
 
-    elif st.session_state[etapa_key] == 2:
+    elif etapa_atual == 2:
         st.header("Etapa 2: Produtos & Dosagens")
         renderizar_catalogo_ft(
             df_produtos,
@@ -2620,105 +2658,21 @@ def renderizar_ecossistema_ffo_provisorio(
         total_kg_geral = float(df_resumo["_consumo_num"].sum()) if not df_resumo.empty else 0.0
         st.success(f"📦 **Volume Físico Total Estimado na Conta:** {fmt_br(total_kg_geral, 2)} kg / mês")
 
-        renderizar_setas_etapa(etapa_key, 2, 4, etapas, f"radio_{prefixo}_etapa")
+        renderizar_setas_etapa(etapa_key, 2, 4, etapas, radio_key)
 
-    elif st.session_state[etapa_key] == 3:
-        st.header("Etapa 3: Faturamento & Proposta (US$)")
-        linhas_financeiro: List[Dict[str, Any]] = []
-        linhas_proposta_pdf: List[Dict[str, Any]] = []
-        tot_vol_fat = 0.0
-        tot_fat_mensal = 0.0
-
-        for idx, item in enumerate(st.session_state[cesta_key]):
-            vol_base = float(volumes.get(item["matriz"], 0.0))
-            dosagem = float(item["dosagem"])
-            consumo_kg_100 = vol_base * dosagem
-
-            info_p = mapa_produtos.get(item["produto"], {})
-            id_prod = str(info_p.get("id_produto", ""))
-            entrega = calcular_entrega_ativos_kg_ton(id_prod, dosagem, df_garantias)
-            ativos_curto = resumo_curto_ativo_pdf(id_prod, df_garantias)
-
-            c_fin1, c_fin2, c_fin3, c_fin4 = st.columns([3, 2, 2, 3])
-            with c_fin1:
-                st.markdown(f"**{idx + 1}. {item['produto']}** *(em {item['matriz']})*")
-                st.caption(f"Dosagem: {fmt_br(dosagem, 3)} kg/ton | {entrega['detalhe_texto']}")
-            with c_fin2:
-                item["preco_kg"] = input_numero_br(
-                    f"Preço US$/kg (#{idx + 1}):",
-                    float(item.get("preco_kg", 15.0)),
-                    key=f"{prefixo}_preco_{item['id']}",
-                    casas=2,
-                    minimo=0.0,
-                )
-            with c_fin3:
-                item["share"] = st.slider(
-                    f"Share % (#{idx + 1}):",
-                    min_value=10,
-                    max_value=100,
-                    value=int(item.get("share", 100)),
-                    step=10,
-                    key=f"{prefixo}_share_{item['id']}",
-                )
-
-            preco_kg = float(item["preco_kg"])
-            share = int(item["share"])
-            consumo_real_kg = consumo_kg_100 * (share / 100.0)
-            faturamento_item = consumo_real_kg * preco_kg
-            custo_ton_tratada = dosagem * preco_kg
-
-            tot_vol_fat += consumo_real_kg
-            tot_fat_mensal += faturamento_item
-
-            with c_fin4:
-                st.metric(
-                    label=f"Faturamento Item #{idx + 1}",
-                    value=f"US$ {fmt_br(faturamento_item, 2)} /mês",
-                    delta=f"Custo Tratamento: US$ {fmt_br(custo_ton_tratada, 2)} /ton",
-                )
-            st.markdown("---")
-
-            linhas_financeiro.append(
-                {
-                    "Matriz": item["matriz"],
-                    "Produto": item["produto"],
-                    "Dosagem (kg/ton)": fmt_br(dosagem, 3),
-                    "Custo Tratamento (US$/ton)": fmt_br(custo_ton_tratada, 2),
-                    "Share (%)": f"{share}%",
-                    "Volume Faturado (kg/mês)": fmt_br(consumo_real_kg, 2),
-                    "Preço Unitário (US$/kg)": fmt_br(preco_kg, 2),
-                    "Faturamento Mensal (US$)": fmt_br(faturamento_item, 2),
-                    "Faturamento Anual (US$)": fmt_br(faturamento_item * 12.0, 2),
-                }
-            )
-
-            nome_pdf = f"{item['produto']} ({ativos_curto})" if ativos_curto else item["produto"]
-            linhas_proposta_pdf.append(
-                {
-                    "produto_pdf": nome_pdf,
-                    "dosagem": dosagem,
-                    "qtd_mensal": consumo_real_kg,
-                    "preco_kg": preco_kg,
-                    "custo_ton": custo_ton_tratada,
-                    "obs_pdf": item.get("observacao", "").strip() or item["matriz"],
-                }
-            )
-
-        df_fin = pd.DataFrame(linhas_financeiro)
-        st.dataframe(df_fin, use_container_width=True, hide_index=True)
-
-        r1, r2, r3 = st.columns(3)
-        r1.metric("Volume Total Faturado (com Share)", f"{fmt_br(tot_vol_fat, 1)} kg/mês")
-        r2.metric("Faturamento Mensal Consolidado", f"US$ {fmt_br(tot_fat_mensal, 2)}")
-        r3.metric("Potencial Anualizado da Conta", f"US$ {fmt_br(tot_fat_mensal * 12.0, 2)}")
-
-        renderizar_bloco_pdf("FFO_Bovinos" if eh_bov else "FFO_Suinos", linhas_proposta_pdf)
-        renderizar_setas_etapa(etapa_key, 3, 4, etapas, f"radio_{prefixo}_etapa")
+    elif etapa_atual == 3:
+        renderizar_etapa_faturamento_compartilhada(
+            prefixo_key="FFO_Bovinos" if eh_bov else "FFO_Suinos",
+            cesta=st.session_state[cesta_key],
+            volumes_ton=volumes,
+            mapa_produtos=mapa_produtos,
+            df_garantias=df_garantias,
+            chave_dimensao_1="matriz",
+            rotulo_dimensao_1="Matriz",
+        )
+        renderizar_setas_etapa(etapa_key, 3, 4, etapas, radio_key)
 
 
-# =============================================================================
-# MÓDULO INDEPENDENTE: CONSULTA DE FTs
-# =============================================================================
 def renderizar_modulo_consulta_ft(df_produtos: pd.DataFrame, df_garantias: pd.DataFrame) -> None:
     st.title("📄 Central de Consulta de Fichas Técnicas (FT)")
     renderizar_catalogo_ft(
@@ -2732,6 +2686,10 @@ def renderizar_modulo_consulta_ft(df_produtos: pd.DataFrame, df_garantias: pd.Da
 
     st.markdown("---")
     st.subheader("🧪 Simulador Rápido de Entrega em ppm (Bancada)")
+    if df_produtos.empty:
+        st.info("Sem produtos carregados para simulação.")
+        return
+
     col_s1, col_s2, col_s3 = st.columns([2.5, 1.5, 3.5])
     with col_s1:
         prod_sel = st.selectbox(
@@ -2746,6 +2704,7 @@ def renderizar_modulo_consulta_ft(df_produtos: pd.DataFrame, df_garantias: pd.Da
             key="ft_sim_dose",
             casas=2,
             minimo=0.0,
+            placeholder="Ex.: 1,00",
         )
     with col_s3:
         row_p = df_produtos[df_produtos["produto"] == prod_sel].iloc[0]
@@ -2757,8 +2716,15 @@ def renderizar_modulo_consulta_ft(df_produtos: pd.DataFrame, df_garantias: pd.Da
 
 
 # =============================================================================
-# AUTENTICAÇÃO E ROTEADOR PRINCIPAL DO PORTAL
+# [MÓDULO SUGERIDO: app.py] AUTENTICAÇÃO (INALTERADA) E ROTEADOR PRINCIPAL
 # =============================================================================
+def obter_senha_app() -> str:
+    try:
+        return str(st.secrets.get("APP_PASSWORD", "cfs2026"))
+    except Exception:
+        return "cfs2026"
+
+
 def autenticar_usuario() -> bool:
     if "autenticado" not in st.session_state:
         st.session_state.autenticado = False
@@ -2797,36 +2763,8 @@ def _resolver_ecossistema_atual() -> str:
     return "portal"
 
 
-def renderizar_cabecalho_cfs() -> None:
-    """Exibe o cabeçalho padrão da CFS com o logo no topo de todas as páginas."""
-    col_esq, col_dir = st.columns([4.5, 1.5], vertical_alignment="center")
-    with col_esq:
-        st.markdown(
-            "<div class='cfs-top-header'>"
-            "<span class='cfs-top-brand'>CFS • Camlin Fine Sciences</span>"
-            "<span class='cfs-top-sub'>Ecossistemas &amp; Fichas Técnicas</span>"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-    with col_dir:
-        if os.path.exists(LOGO_PATH):
-            try:
-                st.image(LOGO_PATH, width=165)
-            except Exception:
-                st.markdown(
-                    "<div style='text-align:right; font-weight:800; color:#FF7E00;'>CFS</div>",
-                    unsafe_allow_html=True,
-                )
-        else:
-            st.markdown(
-                "<div style='text-align:right; font-weight:800; color:#FF7E00;'>CFS</div>",
-                unsafe_allow_html=True,
-            )
-    st.markdown("<hr class='cfs-header-rule'>", unsafe_allow_html=True)
-
 def main() -> None:
     aplicar_estilos_css()
-    renderizar_cabecalho_global()
     renderizar_cabecalho_cfs()
 
     if not autenticar_usuario():
@@ -2842,6 +2780,8 @@ def main() -> None:
         else:
             st.success(f"Base conectada: {len(df_produtos)} produtos | {len(df_garantias)} garantias")
             st.caption(f"Última sincronização: {horario_sync}")
+            for aviso in auditar_qualidade_base(df_produtos, df_garantias):
+                st.warning(aviso)
 
         if st.button("🔄 Atualizar Base", use_container_width=True):
             carregar_base_normalizada.clear()
@@ -2895,16 +2835,23 @@ def main() -> None:
             if st.session_state.cliente_nome.strip():
                 st.caption(f"Cliente ativo na sessão: **{st.session_state.cliente_nome}**")
 
-    if destino == "portal":
-        renderizar_portal_hub(df_produtos, df_garantias)
-    elif destino == "consulta_ft":
-        renderizar_modulo_consulta_ft(df_produtos, df_garantias)
-    elif destino == "fabrica_racao":
-        renderizar_ecossistema_fabrica_racao(df_produtos, df_garantias, lista_produtos, mapa_produtos)
-    elif destino == "avicultura":
-        renderizar_ecossistema_avicultura(df_produtos, df_garantias, lista_produtos, mapa_produtos)
-    elif destino in ("ffo_bovinos", "ffo_suinos"):
-        renderizar_ecossistema_ffo_provisorio(destino, df_produtos, df_garantias, lista_produtos, mapa_produtos)
+    rotas: Dict[str, Callable[[], None]] = {
+        "portal": lambda: renderizar_portal_hub(df_produtos, df_garantias),
+        "consulta_ft": lambda: renderizar_modulo_consulta_ft(df_produtos, df_garantias),
+        "fabrica_racao": lambda: renderizar_ecossistema_fabrica_racao(
+            df_produtos, df_garantias, lista_produtos, mapa_produtos
+        ),
+        "avicultura": lambda: renderizar_ecossistema_avicultura(
+            df_produtos, df_garantias, lista_produtos, mapa_produtos
+        ),
+        "ffo_bovinos": lambda: renderizar_ecossistema_ffo_provisorio(
+            "ffo_bovinos", df_produtos, df_garantias, lista_produtos, mapa_produtos
+        ),
+        "ffo_suinos": lambda: renderizar_ecossistema_ffo_provisorio(
+            "ffo_suinos", df_produtos, df_garantias, lista_produtos, mapa_produtos
+        ),
+    }
+    rotas.get(destino, rotas["portal"])()
 
 
 if __name__ == "__main__":
