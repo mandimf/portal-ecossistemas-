@@ -1091,6 +1091,7 @@ def renderizar_catalogo_ft(
     mostrar_limite_regulatorio: bool = True,
     expanded: bool = True,
     ocultar_rev_data_ft: bool = False,
+    categoria_vazia_inicial: bool = False,
 ) -> None:
     with st.expander("🔍 Consultar Catálogo de FTs e Filtrar por Princípio Ativo", expanded=expanded):
         cats_presentes = df_produtos["categoria"].dropna().unique().tolist()
@@ -1105,7 +1106,8 @@ def renderizar_catalogo_ft(
             f_cat = st.multiselect(
                 "Categoria / Linha:",
                 options=cat_disp,
-                default=cat_disp,
+                default=[] if categoria_vazia_inicial else cat_disp,
+                placeholder="Selecione uma ou mais categorias...",
                 key=f"{prefixo_key}_f_cat",
             )
         with col_f2:
@@ -1121,6 +1123,10 @@ def renderizar_catalogo_ft(
                 options=ativos_disp,
                 key=f"{prefixo_key}_f_atv",
             )
+
+        if categoria_vazia_inicial and not f_cat:
+            st.info("Selecione ao menos uma **Categoria / Linha** acima para exibir os produtos.")
+            return
 
         df_ft_view = df_produtos.copy()
         if f_cat:
@@ -1806,10 +1812,6 @@ def renderizar_ecossistema_avicultura(
             )
 
             nome_pdf = f"{item['produto']} ({ativos_curto})" if ativos_curto else item["produto"]
-            obs_pdf_item = (
-                item.get("observacao", "").strip()
-                or f"{item.get('especie', '')} - {item.get('ponto', '')}".strip(" -")
-            )
             linhas_proposta_pdf.append(
                 {
                     "produto_pdf": nome_pdf,
@@ -1817,7 +1819,7 @@ def renderizar_ecossistema_avicultura(
                     "qtd_mensal": consumo_real_kg,
                     "preco_kg": preco_kg,
                     "custo_ton": custo_ton_tratada,
-                    "obs_pdf": obs_pdf_item,
+                    "obs_pdf": item.get("observacao", "").strip() or item.get("matriz", ""),
                 }
             )
 
@@ -2333,6 +2335,10 @@ def renderizar_ecossistema_fabrica_racao(
             )
 
             nome_pdf = f"{item['produto']} ({ativos_curto})" if ativos_curto else item["produto"]
+            obs_pdf_item = (
+                item.get("observacao", "").strip()
+                or f"{item.get('especie', '')} - {item.get('ponto', '')}".strip(" -")
+            )
             linhas_proposta_pdf.append(
                 {
                     "produto_pdf": nome_pdf,
@@ -2340,7 +2346,7 @@ def renderizar_ecossistema_fabrica_racao(
                     "qtd_mensal": consumo_real_kg,
                     "preco_kg": preco_kg,
                     "custo_ton": custo_ton_tratada,
-                    "obs_pdf": item.get("observacao", "").strip() or item["matriz"],
+                    "obs_pdf": obs_pdf_item,
                 }
             )
 
@@ -2752,6 +2758,7 @@ def renderizar_modulo_consulta_ft(df_produtos: pd.DataFrame, df_garantias: pd.Da
         mostrar_limite_regulatorio=True,
         expanded=True,
         ocultar_rev_data_ft=True,
+        categoria_vazia_inicial=True,
     )
 
     st.markdown("---")
