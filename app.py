@@ -661,12 +661,13 @@ def renderizar_barra_ptax() -> None:
     st.markdown("---")
 
 
-def _render_botao_link_externo(label: str, chave_link: str) -> None:
+def _render_botao_link_externo(label: str, chave_link: str, contexto: str = "main") -> None:
     url = EXTERNAL_LINKS.get(chave_link, "").strip()
+    widget_key = f"ext_{chave_link}_{contexto}"
     if url:
-        st.link_button(label, url, use_container_width=True)
+        st.link_button(label, url, use_container_width=True, key=widget_key)
     else:
-        if st.button(label, key=f"btn_ext_{chave_link}", use_container_width=True):
+        if st.button(label, key=widget_key, use_container_width=True):
             st.warning(f"Link externo do {chave_link.upper()} ainda não configurado em EXTERNAL_LINKS.")
 
 
@@ -719,7 +720,7 @@ def renderizar_portal_hub() -> None:
             "<div class='cfs-card-desc'>Cadastro e histórico de clientes</div></div>",
             unsafe_allow_html=True,
         )
-        _render_botao_link_externo("Abrir CRM ↗", "crm")
+        _render_botao_link_externo("Abrir CRM ↗", "crm", "hub")
 
     with c6:
         st.markdown(
@@ -727,7 +728,7 @@ def renderizar_portal_hub() -> None:
             "<div class='cfs-card-desc'>Painel de indicadores comerciais e carteira.</div></div>",
             unsafe_allow_html=True,
         )
-        _render_botao_link_externo("Abrir BI ↗", "bi")
+        _render_botao_link_externo("Abrir BI ↗", "bi", "hub")
 
 
 # =============================================================================
@@ -757,7 +758,8 @@ def renderizar_calculadoras() -> None:
 
     if eco_key == "fabrica_racao":
         p1, p2, p3, p4 = st.columns(4)
-        params["vol_aves"] = parse_numero_br(p1.text_input("Aves (ton/mês)", value=fmt_br(params["vol_aves"], 0), key="p_fr_aves"))
+        params["vol_aves"] = p1.text_input("Aves (ton/mês)", value=fmt_br(params["vol_aves"], 0), key="p_fr_aves")
+        params["vol_aves"] = parse_numero_br(params["vol_aves"])
         params["vol_suinos"] = parse_numero_br(p2.text_input("Suínos (ton/mês)", value=fmt_br(params["vol_suinos"], 0), key="p_fr_sui"))
         params["vol_ruminantes"] = parse_numero_br(p3.text_input("Ruminantes (ton/mês)", value=fmt_br(params["vol_ruminantes"], 0), key="p_fr_rum"))
         params["vol_pet"] = parse_numero_br(p4.text_input("Pet (ton/mês)", value=fmt_br(params["vol_pet"], 0), key="p_fr_pet"))
@@ -1363,8 +1365,8 @@ def main() -> None:
             st.rerun()
 
         st.markdown("---")
-        _render_botao_link_externo("📇 CRM ↗", "crm")
-        _render_botao_link_externo("📊 BI ↗", "bi")
+        _render_botao_link_externo("📇 CRM ↗", "crm", "sidebar")
+        _render_botao_link_externo("📊 BI ↗", "bi", "sidebar")
 
     renderizar_barra_ptax()
 
