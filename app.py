@@ -969,14 +969,38 @@ def renderizar_calculadoras() -> None:
         modo_tecnico=modo_pdf_calc.startswith("Técnico"),
     )
     nome_arq_calc = (c_cli or eco_key).strip().replace(" ", "_")
-    st.download_button(
-        "⬇️ Baixar Proposta Comercial (.PDF)",
-        data=pdf_calc_bytes,
-        file_name=f"Proposta_{eco_key}_{nome_arq_calc}_{datetime.now().strftime('%Y%m%d')}.pdf",
-        mime="application/pdf",
-        type="primary",
-        key=f"dl_pdf_{eco_key}",
-    )
+    calc_pend_key = f"calc_crm_pend_{eco_key}"
+    calc_ok_key = f"calc_crm_ok_{eco_key}"
+    if calc_pend_key not in st.session_state:
+        st.session_state[calc_pend_key] = False
+    if calc_ok_key not in st.session_state:
+        st.session_state[calc_ok_key] = False
+
+    cc1, cc2 = st.columns([2.2, 2.2])
+    with cc1:
+        clicou_calc_crm = st.download_button(
+            "📇 Adicionar ao CRM + Baixar PDF",
+            data=pdf_calc_bytes,
+            file_name=f"Proposta_{eco_key}_{nome_arq_calc}_{datetime.now().strftime('%Y%m%d')}.pdf",
+            mime="application/pdf",
+            type="primary",
+            use_container_width=True,
+            key=f"dl_pdf_{eco_key}",
+        )
+        if clicou_calc_crm:
+            st.session_state[calc_pend_key] = True
+    with cc2:
+        if st.session_state.get(calc_pend_key, False):
+            if st.button("✅ Confirmar que foi encaminhado ao CRM", use_container_width=True, key=f"btn_confirm_crm_{eco_key}"):
+                st.session_state[calc_pend_key] = False
+                st.session_state[calc_ok_key] = True
+                st.rerun()
+
+    if st.session_state.get(calc_ok_key, False):
+        st.success(
+            f"Orçamento da calculadora (**{opcoes_calc[eco_key]}**) para **{c_cli or 'Cliente'}** "
+            f"(US$ {fmt_br(tot_usd, 2)}/mês) confirmado como encaminhado ao CRM (simulação)."
+        )
 
 
 # =============================================================================
@@ -990,16 +1014,20 @@ def renderizar_consulta_ft() -> None:
     cats_disp = sorted(df_ft["categoria"].unique().tolist())
     ativos_disp = sorted({a for lst in df_ft["ativos"] for a in lst})
 
-    f1, f2 = st.columns(2)
+    f1, f2, f3 = st.columns(3)
     with f1:
-        f_cat = st.multiselect("Categoria / Linha:", options=cats_disp, default=[], placeholder="Selecione uma ou mais categorias...")
+        f_nome = st.text_input("Buscar Produto pelo Nome:", value="", placeholder="Ex.: XTENDRA, NASURE, SILOPRO...", key="ft_busca_nome").strip()
     with f2:
+        f_cat = st.multiselect("Categoria / Linha:", options=cats_disp, default=[], placeholder="Selecione uma ou mais categorias...")
+    with f3:
         f_atv = st.multiselect("Princípio Ativo (Match Exato):", options=ativos_disp, default=[])
 
-    if not f_cat and not f_atv:
-        st.info("Selecione ao menos uma **Categoria / Linha** ou **Princípio Ativo** acima para exibir os produtos.")
+    if not f_nome and not f_cat and not f_atv:
+        st.info("Digite o nome do produto ou selecione ao menos uma **Categoria / Linha** ou **Princípio Ativo** acima.")
     else:
         df_view = df_ft.copy()
+        if f_nome:
+            df_view = df_view[df_view["produto"].str.contains(re.escape(f_nome), case=False, na=False)]
         if f_cat:
             df_view = df_view[df_view["categoria"].isin(f_cat)]
         if f_atv:
@@ -1099,50 +1127,29 @@ def renderizar_requisicao_lab() -> None:
     custo_estufa = unidades_estufa * ESTUFA_TARIFA_BRL
     total_geral = custo_analises + custo_estufa
 
-    k1, k2, k3, k4 = st.columns(4)
+    ptax = float(st.session_state.ptax_rate) if float(st.session_state.ptax_rate) > 0 else 1.0
+    total_usd = total_geral / ptax
+
+    k1, k2, k3, k4, k5 = st.columns(5)
     k1.metric("Tempos Efetivos", str(n_tempos))
     k2.metric("Subtotal Análises", f"R$ {fmt_br(custo_analises, 2)}")
     k3.metric("Estufa (Am. × Mês)", f"R$ {fmt_br(custo_estufa, 2)}", delta=f"{unidades_estufa} un.")
-    k4.metric("Total Estimado", f"R$ {fmt_br(total_geral, 2)}")
+    k4.metric("Total Final (R$)", f"R$ {fmt_br(total_geral, 2)}")
+    k5.metric("Total Final (US$)", f"US$ {fmt_br(total_usd, 2)}")
 
     if resumo_custos:
         st.dataframe(pd.DataFrame(resumo_custos), use_container_width=True, hide_index=True)
 
-    payload_json = {
-        "formulario": "SBRF-PD-006",
-        "responsavel": {"nome": resp_nome, "email": resp_email},
-        "cliente": lab_cliente,
-        "destinatarios_previstos": ["LabSuporte", resp_email or "responsavel"],
-        "modalidade": modalidade,
-        "intervalo_dias": intervalo if modalidade == "Shelf Life Convencional" else (30 if eh_acelerado else 0),
-        "tempos_efetivos": n_tempos,
-        "amostras_ativas": qtd_amostras,
-        "unidades_estufa_amostra_mes": unidades_estufa,
-        "custo_analises_brl": round(custo_analises, 2),
-        "custo_estufa_brl": round(custo_estufa, 2),
-        "custo_total_brl": round(total_geral, 2),
-    }
-
-    b_env, b_json = st.columns([2, 2])
-    with b_env:
-        if st.button("📨 Enviar solicitação", type="primary", use_container_width=True, key="btn_enviar_lab"):
-            if qtd_amostras == 0:
-                st.warning("Preencha ao menos uma amostra antes de enviar a solicitação.")
-            elif not resp_email.strip():
-                st.warning("Informe o e-mail do responsável pelo preenchimento.")
-            else:
-                st.success(
-                    f"Solicitação registrada (simulação): será encaminhada automaticamente para **LabSuporte** "
-                    f"e **{resp_email.strip()}** ({qtd_amostras} amostra(s) | Total: R$ {fmt_br(total_geral, 2)})."
-                )
-    with b_json:
-        st.download_button(
-            "⬇️ Baixar JSON (SBRF-PD-006)",
-            data=json.dumps(payload_json, indent=2, ensure_ascii=False).encode("utf-8"),
-            file_name=f"requisicao_lab_{datetime.now().strftime('%Y%m%d_%H%M')}.json",
-            mime="application/json",
-            use_container_width=True,
-        )
+    if st.button("📨 Enviar solicitação", type="primary", use_container_width=True, key="btn_enviar_lab"):
+        if qtd_amostras == 0:
+            st.warning("Preencha ao menos uma amostra antes de enviar a solicitação.")
+        elif not resp_email.strip():
+            st.warning("Informe o e-mail do responsável pelo preenchimento.")
+        else:
+            st.success(
+                f"Solicitação registrada (simulação): será encaminhada automaticamente para **LabSuporte** "
+                f"e **{resp_email.strip()}** ({qtd_amostras} amostra(s) | Total: R$ {fmt_br(total_geral, 2)} / US$ {fmt_br(total_usd, 2)})."
+            )
 
 
 # =============================================================================
@@ -1280,11 +1287,11 @@ def inicializar_sessao() -> None:
         st.session_state.eco_cestas = {
             "fabrica_racao": [
                 {"id": 1, "matriz": "Aves", "produto": PRODUTOS_NOMES[0], "dosagem": 0.400, "preco_usd": 14.50, "share": 100, "obs": ""},
-                {"id": 2, "matriz": "Suínos", "produto": PRODUTOS_NOMES[2], "dosagem": 2.000, "preco_usd": 3.85, "share": 60, "obs": ""},
+                {"id": 2, "matriz": "Suínos", "produto": PRODUTOS_NOMES[2], "dosagem": 2.000, "preco_usd": 3.85, "share": 100, "obs": ""},
             ],
             "avicultura": [
                 {"id": 3, "matriz": "Farinha de Vísceras (FV)", "produto": PRODUTOS_NOMES[0], "dosagem": 0.500, "preco_usd": 15.00, "share": 100, "obs": ""},
-                {"id": 4, "matriz": "Óleo de Frango", "produto": PRODUTOS_NOMES[1], "dosagem": 1.000, "preco_usd": 18.00, "share": 80, "obs": ""},
+                {"id": 4, "matriz": "Óleo de Frango", "produto": PRODUTOS_NOMES[1], "dosagem": 1.000, "preco_usd": 18.00, "share": 100, "obs": ""},
             ],
             "ffo_bovinos": [
                 {"id": 5, "matriz": "Farinha de Carne e Ossos (FCO)", "produto": PRODUTOS_NOMES[0], "dosagem": 0.600, "preco_usd": 12.50, "share": 100, "obs": ""},
