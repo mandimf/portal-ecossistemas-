@@ -11,7 +11,8 @@ import streamlit as st
 from fpdf import FPDF
 
 # =============================================================================
-# [MÓDULO: config.py] CONFIGURAÇÃO, LOGOS, LINKS EXTERNOS E BASE OFICIAL
+# BLOCO 1: CONFIGURAÇÃO, LOGOS, LINKS EXTERNOS E BASE OFICIAL DE PRODUTOS
+# (Para alterar produtos, garantias, preços de análises ou links CRM/BI, edite só este bloco)
 # =============================================================================
 LOGO_FULL_CANDIDATES = ["logo_cfs.jpg", "logo_cfs.png"]
 LOGO_ICON_CANDIDATES = ["logo_cfs_icon.jpg", "logo_cfs_icon.png"]
@@ -40,68 +41,115 @@ EXTERNAL_LINKS: Dict[str, str] = {
 
 ESTUFA_TARIFA_BRL = 269.00
 
-# Base Oficial Atual (6 Produtos)
+# Base Oficial Atual (8 Produtos)
+# Unidades suportadas em 'garantias_estruturadas':
+#   - "%"     -> exibe % no catálogo e entrega em ppm (dosagem * valor * 10)
+#   - "mg/kg" -> exibe mg/kg no catálogo e entrega em ppm (dosagem * (valor / 1000))
+#   - "UFC/g" -> exibe UFC/g no catálogo e mantém UFC/g sem cálculo na entrega
 FT_CATALOG: List[Dict[str, Any]] = [
     {
         "id": "FT-01",
-        "categoria": "AnOx Tradicionais",
-        "produto": "Xtendra 560 Líquido",
-        "estado": "Líquido",
-        "garantias": "BHA: 15,00% | BHT: 15,00% | Etoxiquim: 10,00%",
-        "ativos": ["BHA", "BHT", "Etoxiquim"],
-        "ppm_por_kg_ton": {"BHA": 150.0, "BHT": 150.0, "Etoxiquim": 100.0},
-        "composicao": "BHA, BHT, Etoxiquim, veículo lipídico estabilizado",
+        "categoria": "Xtendra",
+        "produto": "XTENDRA 108 BR",
+        "garantias": "BHT: Mín. 98%",
+        "ativos": ["BHT"],
+        "garantias_estruturadas": [
+            {"ativo": "BHT", "operador": "Mín.", "valor": 98.0, "unidade": "%", "texto_val": "98%"},
+        ],
     },
     {
         "id": "FT-02",
-        "categoria": "AnOx Tradicionais",
-        "produto": "Xtendra 515 Pó",
-        "estado": "Pó",
-        "garantias": "BHA: 8,00% | BHT: 12,00% | TBHQ: 6,00%",
-        "ativos": ["BHA", "BHT", "TBHQ"],
-        "ppm_por_kg_ton": {"BHA": 80.0, "BHT": 120.0, "TBHQ": 60.0},
-        "composicao": "BHA, BHT, TBHQ, carreador mineral inerte",
+        "categoria": "NaSure",
+        "produto": "NASURE 580 - BASE GIRASSOL / LIVRE OGM",
+        "garantias": "Tocoferol: Mín. 25,2%",
+        "ativos": ["Tocoferol"],
+        "garantias_estruturadas": [
+            {"ativo": "Tocoferol", "operador": "Mín.", "valor": 25.2, "unidade": "%", "texto_val": "25,2%"},
+        ],
     },
     {
         "id": "FT-03",
-        "categoria": "AnOx Naturais",
-        "produto": "Nasure OX Líquido",
-        "estado": "Líquido",
-        "garantias": "Tocoferóis: 20,00% | Ácido Cítrico: 2,00%",
-        "ativos": ["Tocoferóis", "Ácido Cítrico"],
-        "ppm_por_kg_ton": {"Tocoferóis": 200.0, "Ácido Cítrico": 20.0},
-        "composicao": "Tocoferóis naturais concentrados e sinergista cítrico",
+        "categoria": "NovaMold",
+        "produto": "NOVAMOLD P98",
+        "garantias": "Propionato de Cálcio: Mín. 98% / Ácido Propiônico: Mín. 70%",
+        "ativos": ["Propionato de Cálcio", "Ácido Propiônico"],
+        "garantias_estruturadas": [
+            {"ativo": "Propionato de Cálcio", "operador": "Mín.", "valor": 98.0, "unidade": "%", "texto_val": "98%"},
+            {"ativo": "Ácido Propiônico", "operador": "Mín.", "valor": 70.0, "unidade": "%", "texto_val": "70%"},
+        ],
     },
     {
         "id": "FT-04",
-        "categoria": "Novamold",
-        "produto": "Novamold Dry Líquido",
-        "estado": "Líquido",
-        "garantias": "Ácido Propiônico: 55,00% | Ácido Fórmico: 15,00%",
-        "ativos": ["Ácido Propiônico", "Ácido Fórmico"],
-        "ppm_por_kg_ton": {"Ácido Propiônico": 550.0, "Ácido Fórmico": 150.0},
-        "composicao": "Blend tamponado de ácidos orgânicos de cadeia curta",
+        "categoria": "SalPlus",
+        "produto": "SALPLUS LIQUIDO L",
+        "garantias": "Ácido Fórmico: Mín. 8,5% / Formaldeído: Mín. 33%",
+        "ativos": ["Ácido Fórmico", "Formaldeído"],
+        "garantias_estruturadas": [
+            {"ativo": "Ácido Fórmico", "operador": "Mín.", "valor": 8.5, "unidade": "%", "texto_val": "8,5%"},
+            {"ativo": "Formaldeído", "operador": "Mín.", "valor": 33.0, "unidade": "%", "texto_val": "33%"},
+        ],
     },
     {
         "id": "FT-05",
         "categoria": "Dresbond",
-        "produto": "Dresbond Plus Pó",
-        "estado": "Pó",
-        "garantias": "Etoxiquim: 5,00% | BHT: 5,00%",
-        "ativos": ["Etoxiquim", "BHT"],
-        "ppm_por_kg_ton": {"Etoxiquim": 50.0, "BHT": 50.0},
-        "composicao": "Complexo de adsorção e proteção oxidativa",
+        "produto": "DRESBOND ACN",
+        "garantias": "Polimetilcarbamida: Mín. 97% / Nitrogênio Total: Mín. 26%",
+        "ativos": ["Polimetilcarbamida", "Nitrogênio Total"],
+        "garantias_estruturadas": [
+            {"ativo": "Polimetilcarbamida", "operador": "Mín.", "valor": 97.0, "unidade": "%", "texto_val": "97%"},
+            {"ativo": "Nitrogênio Total", "operador": "Mín.", "valor": 26.0, "unidade": "%", "texto_val": "26%"},
+        ],
     },
     {
         "id": "FT-06",
-        "categoria": "Salplus",
-        "produto": "Salplus Liquid",
-        "estado": "Líquido",
-        "garantias": "Ácido Fórmico: 45,00% | Ácido Propiônico: 18,00%",
-        "ativos": ["Ácido Fórmico", "Ácido Propiônico"],
-        "ppm_por_kg_ton": {"Ácido Fórmico": 450.0, "Ácido Propiônico": 180.0},
-        "composicao": "Solução sinérgica de ácidos orgânicos para controle microbiano",
+        "categoria": "Enersupra",
+        "produto": "ENERSUPRA EP",
+        "garantias": "Propilenoglicol: Mín. 60%",
+        "ativos": ["Propilenoglicol"],
+        "garantias_estruturadas": [
+            {"ativo": "Propilenoglicol", "operador": "Mín.", "valor": 60.0, "unidade": "%", "texto_val": "60%"},
+        ],
     },
+    {
+        "id": "FT-07",
+        "categoria": "Inoculantes",
+        "produto": "SILOPRO",
+        "garantias": (
+            "Lactobacillus buchneri: Mín. 3,0x10¹⁰ UFC/g / "
+            "Lactobacillus curvatus: Mín. 6,0x10⁹ UFC/g / "
+            "Pediococcus acidilactici: Mín. 9,0x10⁹ UFC/g / "
+            "Propionibacterium acidipropionici: Mín. 3,0x10¹⁰ UFC/g"
+        ),
+        "ativos": [
+            "Lactobacillus buchneri",
+            "Lactobacillus curvatus",
+            "Pediococcus acidilactici",
+            "Propionibacterium acidipropionici",
+        ],
+        "garantias_estruturadas": [
+            {"ativo": "Lactobacillus buchneri", "operador": "Mín.", "valor": 3.0e10, "unidade": "UFC/g", "texto_val": "3,0x10¹⁰ UFC/g"},
+            {"ativo": "Lactobacillus curvatus", "operador": "Mín.", "valor": 6.0e9, "unidade": "UFC/g", "texto_val": "6,0x10⁹ UFC/g"},
+            {"ativo": "Pediococcus acidilactici", "operador": "Mín.", "valor": 9.0e9, "unidade": "UFC/g", "texto_val": "9,0x10⁹ UFC/g"},
+            {"ativo": "Propionibacterium acidipropionici", "operador": "Mín.", "valor": 3.0e10, "unidade": "UFC/g", "texto_val": "3,0x10¹⁰ UFC/g"},
+        ],
+    },
+    {
+        "id": "FT-08",
+        "categoria": "Especialidades",
+        "produto": "PROPIONATO DE CROMO",
+        "garantias": "Cromo: Mín. 4.000 mg/kg",
+        "ativos": ["Cromo"],
+        "garantias_estruturadas": [
+            {"ativo": "Cromo", "operador": "Mín.", "valor": 4000.0, "unidade": "mg/kg", "texto_val": "4.000 mg/kg"},
+        ],
+    },
+]
+
+# Pares de dupla declaração (excluído na soma total de ativos para evitar duplicidade)
+PARES_DUPLA_DECLARACAO: List[Tuple[str, str]] = [
+    ("Propionato de Cálcio", "Ácido Propiônico"),
+    ("Formiato de Cálcio", "Ácido Fórmico"),
+    ("Nitrogênio Total", "Polimetilcarbamida"),
 ]
 
 # 20 Análises Oficiais SBRF-PD-006
@@ -133,7 +181,8 @@ MAPA_FT = {p["produto"]: p for p in FT_CATALOG}
 
 
 # =============================================================================
-# [MÓDULO: domain.py] FORMATAÇÃO BR, PARSER, PTAX BCB E CÁLCULOS
+# BLOCO 2: REGRAS DE NEGÓCIO, FORMATAÇÃO BRASILEIRA E PTAX BCB
+# (Para alterar fórmulas de cálculo, conversões ou PTAX, edite só este bloco)
 # =============================================================================
 def fmt_br(valor: float, casas: int = 2) -> str:
     val = 0.0 if pd.isna(valor) else float(valor)
@@ -226,20 +275,71 @@ def calcular_volumes_ecossistema(eco_key: str, params: Dict[str, float]) -> Dict
     }
 
 
-def calcular_entrega_ppm(produto_nome: str, dosagem_kg_ton: float) -> str:
+def calcular_entrega_ativos(produto_nome: str, dosagem_kg_ton: float) -> Dict[str, Any]:
+    """
+    Regras de entrega por unidade:
+      - '%'     -> exibe em ppm (dosagem * valor * 10)
+      - 'mg/kg' -> exibe em ppm (dosagem * (valor / 1000))
+      - 'UFC/g' -> mantém UFC/g declarado (sem cálculo de diluição)
+    Aplica exclusão de dupla declaração na soma total de ppm.
+    """
     ft = MAPA_FT.get(produto_nome)
     if not ft:
-        return "Sem garantia declarada"
+        return {"detalhe": "Sem garantia declarada", "ppm_total": 0.0, "nota_dupla": ""}
+
     dose = max(0.0, float(dosagem_kg_ton or 0.0))
-    partes = [f"{mol}: {fmt_br(dose * fator, 1)} ppm" for mol, fator in ft["ppm_por_kg_ton"].items()]
-    return " | ".join(partes)
+    garantias = ft.get("garantias_estruturadas", [])
+    ativos_presentes = {g["ativo"] for g in garantias}
+
+    excluidos = set()
+    notas_dupla: List[str] = []
+    for exc, mant in PARES_DUPLA_DECLARACAO:
+        if exc in ativos_presentes and mant in ativos_presentes:
+            excluidos.add(exc)
+            notas_dupla.append(f"{exc} não somado por equivalência a {mant}")
+
+    partes: List[str] = []
+    ppm_total = 0.0
+
+    for g in garantias:
+        ativo = g["ativo"]
+        val = float(g["valor"])
+        un = g["unidade"]
+        if un == "%":
+            ppm_val = dose * val * 10.0
+            partes.append(f"{ativo}: {fmt_br(ppm_val, 1)} ppm")
+            if ativo not in excluidos:
+                ppm_total += ppm_val
+        elif un.lower() == "mg/kg":
+            ppm_val = dose * (val / 1000.0)
+            partes.append(f"{ativo}: {fmt_br(ppm_val, 2)} ppm")
+            if ativo not in excluidos:
+                ppm_total += ppm_val
+        elif un.upper() == "UFC/G":
+            partes.append(f"{ativo}: {g.get('texto_val', '')} (sem cálculo)")
+        else:
+            partes.append(f"{ativo}: {g.get('texto_val', '')}")
+
+    return {
+        "detalhe": " | ".join(partes) if partes else "Sem garantia declarada",
+        "ppm_total": ppm_total,
+        "nota_dupla": "; ".join(notas_dupla),
+    }
 
 
 # =============================================================================
-# [MÓDULO: pdf_builder.py] PROPOSTA COMERCIAL PDF (PADRÃO CFS)
+# BLOCO 3: GERAÇÃO DE PROPOSTA COMERCIAL EM PDF (PADRÃO CFS)
+# (Para alterar o layout do PDF comercial/técnico, edite só este bloco)
 # =============================================================================
 def pdf_safe(texto: Any) -> str:
-    s = str(texto or "").replace("—", "-").replace("–", "-").replace("•", "-")
+    s = (
+        str(texto or "")
+        .replace("—", "-")
+        .replace("–", "-")
+        .replace("•", "-")
+        .replace("¹⁰", "^10")
+        .replace("⁹", "^9")
+    )
     return s.encode("latin-1", "replace").decode("latin-1")
 
 
@@ -254,7 +354,7 @@ class PropostaCFSPDF(FPDF):
         self.cell(0, 5, "BRINGING SCIENCE TO EVERYDAY LIFE", align="C", ln=0)
 
 
-def gerar_pdf_orcamento(
+def gerar_pdf_proposta(
     consultor: str,
     cliente: str,
     cnpj: str,
@@ -266,6 +366,7 @@ def gerar_pdf_orcamento(
     obs_gerais: str,
     ptax: float,
     itens: List[Dict[str, Any]],
+    modo_tecnico: bool = False,
 ) -> bytes:
     pdf = PropostaCFSPDF(orientation="P", unit="mm", format="A4")
     pdf.set_auto_page_break(auto=True, margin=24)
@@ -335,18 +436,23 @@ def gerar_pdf_orcamento(
 
     pdf.set_y(max(y_forn, y_cli) + 8)
 
-    headers = ["Produto / Descrição", "Qtd. (kg)", f"Preço {incoterm}", "Subtotal (US$)", "Subtotal (BRL)", "Observação"]
-    widths = [46, 22, 26, 26, 28, 32]
-    aligns = ["L", "R", "R", "R", "R", "L"]
+    if modo_tecnico:
+        headers = ["Produto / Descrição", "Dosagem", "Qtd. (kg)", f"Preço {incoterm}", "Custo/ton", "Subtotal (US$)", "Aplicação"]
+        widths = [44, 20, 20, 24, 22, 24, 26]
+        aligns = ["L", "C", "R", "R", "R", "R", "L"]
+    else:
+        headers = ["Produto / Descrição", "Qtd. (kg)", f"Preço {incoterm}", "Subtotal (US$)", "Subtotal (BRL)", "Observação"]
+        widths = [46, 22, 26, 26, 28, 32]
+        aligns = ["L", "R", "R", "R", "R", "L"]
 
     pdf.set_fill_color(242, 133, 0)
     pdf.set_text_color(255, 255, 255)
-    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_font("Helvetica", "B", 8.0)
     for h, w, al in zip(headers, widths, aligns):
         pdf.cell(w, 8, pdf_safe(h), border=0, align=al, fill=True)
     pdf.ln()
 
-    pdf.set_font("Helvetica", "", 8.5)
+    pdf.set_font("Helvetica", "", 8.0)
     pdf.set_text_color(30, 30, 30)
     pdf.set_draw_color(220, 225, 230)
 
@@ -354,33 +460,50 @@ def gerar_pdf_orcamento(
     for idx_r, it in enumerate(itens):
         qtd = float(it.get("qtd_kg", 0.0))
         preco = float(it.get("preco_usd", 0.0))
+        dose = float(it.get("dosagem", 0.0))
         sub_usd = qtd * preco
         sub_brl = sub_usd * ptax
+        custo_ton = dose * preco
         tot_usd += sub_usd
 
-        vals = [
-            it.get("produto", ""),
-            f"{fmt_br(qtd, 0)}",
-            f"US$ {fmt_br(preco, 2)}",
-            f"US$ {fmt_br(sub_usd, 2)}",
-            f"R$ {fmt_br(sub_brl, 2)}",
-            it.get("obs", "") or "-",
-        ]
-        if idx_r % 2 == 1:
-            pdf.set_fill_color(255, 243, 224)
-            fill = True
+        if modo_tecnico:
+            vals = [
+                it.get("produto", ""),
+                f"{fmt_br(dose, 3)} kg/t",
+                f"{fmt_br(qtd, 0)}",
+                f"US$ {fmt_br(preco, 2)}",
+                f"US$ {fmt_br(custo_ton, 2)}",
+                f"US$ {fmt_br(sub_usd, 2)}",
+                it.get("obs", "") or "-",
+            ]
         else:
-            fill = False
+            vals = [
+                it.get("produto", ""),
+                f"{fmt_br(qtd, 0)}",
+                f"US$ {fmt_br(preco, 2)}",
+                f"US$ {fmt_br(sub_usd, 2)}",
+                f"R$ {fmt_br(sub_brl, 2)}",
+                it.get("obs", "") or "-",
+            ]
+
+        fill = idx_r % 2 == 1
+        if fill:
+            pdf.set_fill_color(255, 243, 224)
         for v_txt, w, al in zip(vals, widths, aligns):
             pdf.cell(w, 7.5, pdf_safe(v_txt), border="B", align=al, fill=fill)
         pdf.ln()
 
     pdf.set_font("Helvetica", "B", 9)
     pdf.set_fill_color(255, 237, 213)
-    pdf.cell(94, 8, pdf_safe("TOTAL MENSAL ESTIMADO"), border=0, align="L", fill=True)
-    pdf.cell(26, 8, pdf_safe(f"US$ {fmt_br(tot_usd, 2)}"), border=0, align="R", fill=True)
-    pdf.cell(28, 8, pdf_safe(f"R$ {fmt_br(tot_usd * ptax, 2)}"), border=0, align="R", fill=True)
-    pdf.cell(32, 8, "", border=0, align="L", fill=True)
+    if modo_tecnico:
+        pdf.cell(130, 8, pdf_safe("TOTAL MENSAL ESTIMADO"), border=0, align="L", fill=True)
+        pdf.cell(24, 8, pdf_safe(f"US$ {fmt_br(tot_usd, 2)}"), border=0, align="R", fill=True)
+        pdf.cell(26, 8, pdf_safe(f"R$ {fmt_br(tot_usd * ptax, 2)}"), border=0, align="R", fill=True)
+    else:
+        pdf.cell(94, 8, pdf_safe("TOTAL MENSAL ESTIMADO"), border=0, align="L", fill=True)
+        pdf.cell(26, 8, pdf_safe(f"US$ {fmt_br(tot_usd, 2)}"), border=0, align="R", fill=True)
+        pdf.cell(28, 8, pdf_safe(f"R$ {fmt_br(tot_usd * ptax, 2)}"), border=0, align="R", fill=True)
+        pdf.cell(32, 8, "", border=0, align="L", fill=True)
     pdf.ln(12)
 
     pdf.set_font("Helvetica", "B", 9.5)
@@ -399,7 +522,8 @@ def gerar_pdf_orcamento(
 
 
 # =============================================================================
-# [MÓDULO: ui_components.py] ESTILOS, INPUTS BR (ZERO EM BRANCO) E CABEÇALHO
+# BLOCO 4: COMPONENTES VISUAIS, INPUTS BR (ZERO EM BRANCO) E CABEÇALHO
+# (Para alterar CSS, cabeçalho ou comportamento dos inputs, edite só este bloco)
 # =============================================================================
 def aplicar_estilos_css() -> None:
     st.markdown(
@@ -537,78 +661,6 @@ def renderizar_barra_ptax() -> None:
     st.markdown("---")
 
 
-# =============================================================================
-# [MÓDULO: views.py] HUB, CALCULADORAS, CONSULTA FT, LAB E ORÇAMENTO
-# =============================================================================
-def inicializar_sessao() -> None:
-    if "view_ativa" not in st.session_state:
-        st.session_state.view_ativa = "portal"
-    if "ptax_rate" not in st.session_state:
-        val, status = buscar_ptax_bcb()
-        st.session_state.ptax_rate = val if val else 5.75
-        st.session_state.ptax_status = status
-    if "ptax_status" not in st.session_state:
-        st.session_state.ptax_status = "Manual"
-
-    if "eco_params" not in st.session_state:
-        st.session_state.eco_params = {
-            "fabrica_racao": {"vol_aves": 2000.0, "vol_suinos": 2500.0, "vol_ruminantes": 1500.0, "vol_pet": 800.0},
-            "avicultura": {
-                "aves_dia": 50000.0,
-                "dias_mes": 25.0,
-                "consumo_ave": 5.0,
-                "peso_ave": 3.0,
-                "rend_mp": 30.0,
-                "rend_fv": 25.0,
-                "rend_fps": 10.0,
-                "rend_oleo": 12.67,
-            },
-            "ffo_bovinos": {"mp_bov": 3500.0, "rend_fco": 26.0, "rend_sebo": 14.0},
-            "ffo_suinos": {"mp_sui": 2800.0, "rend_far_sui": 24.0, "rend_gord_sui": 15.0},
-        }
-
-    if "eco_cestas" not in st.session_state:
-        st.session_state.eco_cestas = {
-            "fabrica_racao": [
-                {"id": 1, "matriz": "Aves", "produto": PRODUTOS_NOMES[0], "dosagem": 0.400, "preco_usd": 14.50, "share": 100},
-                {"id": 2, "matriz": "Suínos", "produto": PRODUTOS_NOMES[3], "dosagem": 2.000, "preco_usd": 3.85, "share": 60},
-            ],
-            "avicultura": [
-                {"id": 3, "matriz": "Farinha de Vísceras (FV)", "produto": PRODUTOS_NOMES[0], "dosagem": 0.500, "preco_usd": 15.00, "share": 100},
-                {"id": 4, "matriz": "Óleo de Frango", "produto": PRODUTOS_NOMES[2], "dosagem": 1.000, "preco_usd": 18.00, "share": 80},
-            ],
-            "ffo_bovinos": [
-                {"id": 5, "matriz": "Farinha de Carne e Ossos (FCO)", "produto": PRODUTOS_NOMES[4], "dosagem": 0.600, "preco_usd": 12.50, "share": 100},
-            ],
-            "ffo_suinos": [
-                {"id": 6, "matriz": "Farinha Suína", "produto": PRODUTOS_NOMES[4], "dosagem": 0.550, "preco_usd": 12.90, "share": 100},
-            ],
-        }
-    if "eco_next_id" not in st.session_state:
-        st.session_state.eco_next_id = 20
-
-    if "lab_df" not in st.session_state:
-        cols_base = ["Matriz", "Descrição", "Lote", "Produto CFS", "Dosagem"] + [a["short"] for a in ANALYSES_20]
-        linhas = []
-        for _ in range(5):
-            row = {"Matriz": "Farinha / Ração", "Descrição": "", "Lote": "", "Produto CFS": "", "Dosagem": ""}
-            for a in ANALYSES_20:
-                row[a["short"]] = False
-            linhas.append(row)
-        st.session_state.lab_df = pd.DataFrame(linhas, columns=cols_base)
-
-    if "quote_itens" not in st.session_state:
-        st.session_state.quote_itens = [
-            {"id": 1, "produto": PRODUTOS_NOMES[0], "qtd_kg": 1000.0, "preco_usd": 15.00, "obs": ""},
-        ]
-    if "quote_next_id" not in st.session_state:
-        st.session_state.quote_next_id = 2
-
-
-def _navegar(view: str) -> None:
-    st.session_state.view_ativa = view
-
-
 def _render_botao_link_externo(label: str, chave_link: str) -> None:
     url = EXTERNAL_LINKS.get(chave_link, "").strip()
     if url:
@@ -616,6 +668,14 @@ def _render_botao_link_externo(label: str, chave_link: str) -> None:
     else:
         if st.button(label, key=f"btn_ext_{chave_link}", use_container_width=True):
             st.warning(f"Link externo do {chave_link.upper()} ainda não configurado em EXTERNAL_LINKS.")
+
+
+# =============================================================================
+# BLOCO 5: TELA INICIAL (PORTAL HUB)
+# (Para alterar cards da tela inicial, edite só este bloco)
+# =============================================================================
+def _navegar(view: str) -> None:
+    st.session_state.view_ativa = view
 
 
 def renderizar_portal_hub() -> None:
@@ -631,7 +691,7 @@ def renderizar_portal_hub() -> None:
     with c2:
         st.markdown(
             "<div class='cfs-card cfs-card-ft'><div class='cfs-card-title'>📄 Consulta de FTs</div>"
-            "<div class='cfs-card-desc'>Filtre por categoria, estado físico, ativo e simule ppm.</div></div>",
+            "<div class='cfs-card-desc'>Filtre por categoria, ativo e simule entrega.</div></div>",
             unsafe_allow_html=True,
         )
         st.button("Abrir Consulta de FTs ➡️", type="primary", use_container_width=True, on_click=_navegar, args=("consulta_ft",))
@@ -670,6 +730,11 @@ def renderizar_portal_hub() -> None:
         _render_botao_link_externo("Abrir BI ↗", "bi")
 
 
+# =============================================================================
+# BLOCO 6: CALCULADORAS (FÁBRICA DE RAÇÃO, AVICULTURA, FFO BOVINOS E SUÍNOS)
+# Inclui: Volumes, Cesta com Share %, Tabela de Estimativa de Consumo,
+#          Resumo Executivo e Gerador Automático de Proposta PDF.
+# =============================================================================
 def renderizar_calculadoras() -> None:
     st.subheader("🧮 Calculadoras")
     opcoes_calc = {
@@ -692,8 +757,7 @@ def renderizar_calculadoras() -> None:
 
     if eco_key == "fabrica_racao":
         p1, p2, p3, p4 = st.columns(4)
-        params["vol_aves"] = p1.text_input("Aves (ton/mês)", value=fmt_br(params["vol_aves"], 0), key="p_fr_aves")
-        params["vol_aves"] = parse_numero_br(params["vol_aves"])
+        params["vol_aves"] = parse_numero_br(p1.text_input("Aves (ton/mês)", value=fmt_br(params["vol_aves"], 0), key="p_fr_aves"))
         params["vol_suinos"] = parse_numero_br(p2.text_input("Suínos (ton/mês)", value=fmt_br(params["vol_suinos"], 0), key="p_fr_sui"))
         params["vol_ruminantes"] = parse_numero_br(p3.text_input("Ruminantes (ton/mês)", value=fmt_br(params["vol_ruminantes"], 0), key="p_fr_rum"))
         params["vol_pet"] = parse_numero_br(p4.text_input("Pet (ton/mês)", value=fmt_br(params["vol_pet"], 0), key="p_fr_pet"))
@@ -730,11 +794,16 @@ def renderizar_calculadoras() -> None:
     cesta = st.session_state.eco_cestas[eco_key]
     lista_mat = list(volumes.keys())
     remover_ids: List[int] = []
-    tot_kg = 0.0
+    linhas_consumo: List[Dict[str, Any]] = []
+    linhas_executivo: List[Dict[str, Any]] = []
+    itens_pdf_calc: List[Dict[str, Any]] = []
+
+    tot_kg_100 = 0.0
+    tot_kg_share = 0.0
     tot_usd = 0.0
 
     for idx, item in enumerate(cesta):
-        c1, c2, c3, c4, c5 = st.columns([2.2, 2.4, 1.4, 1.4, 0.6])
+        c1, c2, c3, c4, c5, c6 = st.columns([2.0, 2.5, 1.3, 1.3, 2.0, 0.6])
         with c1:
             mat_idx = lista_mat.index(item["matriz"]) if item["matriz"] in lista_mat else 0
             item["matriz"] = st.selectbox(f"Matriz #{idx + 1}", options=lista_mat, index=mat_idx, key=f"c_{eco_key}_m_{item['id']}")
@@ -746,13 +815,15 @@ def renderizar_calculadoras() -> None:
         with c4:
             item["preco_usd"] = input_numero_br(f"US$/kg #{idx + 1}", float(item["preco_usd"]), key=f"c_{eco_key}_pr_{item['id']}", casas=2)
         with c5:
+            item["obs"] = st.text_input(f"Obs. #{idx + 1}", value=str(item.get("obs", "")), placeholder="Linha / ponto", key=f"c_{eco_key}_o_{item['id']}")
+        with c6:
             st.write("")
             st.write("")
             if len(cesta) > 1 and st.button("🗑️", key=f"c_{eco_key}_del_{item['id']}", use_container_width=True):
                 remover_ids.append(item["id"])
 
         vol_base = float(volumes.get(item["matriz"], 0.0))
-        cs1, cs2 = st.columns([2.5, 3.5], vertical_alignment="center")
+        cs1, cs2 = st.columns([2.4, 3.6], vertical_alignment="center")
         with cs1:
             item["share"] = st.slider(
                 f"Share % (#{idx + 1})",
@@ -762,19 +833,68 @@ def renderizar_calculadoras() -> None:
                 step=10,
                 key=f"c_{eco_key}_sh_{item['id']}",
             )
-        vol_share_ton = vol_base * (int(item["share"]) / 100.0)
-        consumo_kg = vol_share_ton * float(item["dosagem"])
-        rec_usd = consumo_kg * float(item["preco_usd"])
-        tot_kg += consumo_kg
+
+        share_pct = int(item["share"])
+        dosagem = float(item["dosagem"])
+        preco_usd = float(item["preco_usd"])
+        vol_share_ton = vol_base * (share_pct / 100.0)
+        consumo_100_kg = vol_base * dosagem
+        consumo_share_kg = vol_share_ton * dosagem
+        custo_ton = dosagem * preco_usd
+        rec_usd = consumo_share_kg * preco_usd
+
+        tot_kg_100 += consumo_100_kg
+        tot_kg_share += consumo_share_kg
         tot_usd += rec_usd
+
+        entrega_info = calcular_entrega_ativos(item["produto"], dosagem)
+        nota_dupla = f" *({entrega_info['nota_dupla']})*" if entrega_info["nota_dupla"] else ""
 
         with cs2:
             st.caption(
-                f"📊 **Matriz tratada:** {fmt_br(vol_share_ton, 1)} ton (de {fmt_br(vol_base, 1)} ton = {int(item['share'])}%) | "
-                f"**Produto:** {fmt_br(consumo_kg, 1)} kg/mês | **Receita:** US$ {fmt_br(rec_usd, 2)}/mês  \n"
-                f"🧪 **Entrega:** {calcular_entrega_ppm(item['produto'], float(item['dosagem']))}"
+                f"📊 **Matriz tratada:** {fmt_br(vol_share_ton, 1)} ton (de {fmt_br(vol_base, 1)} ton = {share_pct}%) | "
+                f"**Produto:** {fmt_br(consumo_share_kg, 1)} kg/mês | **Receita:** US$ {fmt_br(rec_usd, 2)}/mês  \n"
+                f"🧪 **Entrega:** {entrega_info['detalhe']}{nota_dupla}"
             )
         st.markdown("---")
+
+        linhas_consumo.append(
+            {
+                "Ponto": idx + 1,
+                "Matriz": item["matriz"],
+                "Volume Matriz (ton/mês)": fmt_br(vol_base, 1),
+                "Produto": item["produto"],
+                "Dosagem (kg/ton)": fmt_br(dosagem, 3),
+                "Entrega": entrega_info["detalhe"],
+                "Consumo 100% (kg/mês)": fmt_br(consumo_100_kg, 2),
+                "Observação": item.get("obs", ""),
+            }
+        )
+
+        linhas_executivo.append(
+            {
+                "Matriz": item["matriz"],
+                "Produto": item["produto"],
+                "Dosagem (kg/ton)": fmt_br(dosagem, 3),
+                "Custo Trat. (US$/ton)": fmt_br(custo_ton, 2),
+                "Share (%)": f"{share_pct}%",
+                "Matriz Tratada (ton)": fmt_br(vol_share_ton, 1),
+                "Consumo Faturado (kg/mês)": fmt_br(consumo_share_kg, 2),
+                "Preço (US$/kg)": fmt_br(preco_usd, 2),
+                "Faturamento Mensal (US$)": fmt_br(rec_usd, 2),
+                "Faturamento Anual (US$)": fmt_br(rec_usd * 12.0, 2),
+            }
+        )
+
+        itens_pdf_calc.append(
+            {
+                "produto": item["produto"],
+                "dosagem": dosagem,
+                "qtd_kg": consumo_share_kg,
+                "preco_usd": preco_usd,
+                "obs": str(item.get("obs", "")).strip() or item["matriz"],
+            }
+        )
 
     if remover_ids:
         st.session_state.eco_cestas[eco_key] = [it for it in cesta if it["id"] not in remover_ids]
@@ -789,51 +909,108 @@ def renderizar_calculadoras() -> None:
                 "dosagem": 0.0,
                 "preco_usd": 0.0,
                 "share": 100,
+                "obs": "",
             }
         )
         st.session_state.eco_next_id += 1
         st.rerun()
 
+    # Tabela de Estimativa de Consumo
+    st.markdown("#### 📋 Tabela de Estimativa de Consumo")
+    st.dataframe(pd.DataFrame(linhas_consumo), use_container_width=True, hide_index=True)
+
+    # Resumo Executivo da Conta
+    st.markdown("#### 💼 Resumo Executivo da Conta (US$)")
+    st.dataframe(pd.DataFrame(linhas_executivo), use_container_width=True, hide_index=True)
+
     ptax = float(st.session_state.ptax_rate)
-    r1, r2, r3 = st.columns(3)
-    r1.metric("Consumo Produto (c/ Share)", f"{fmt_br(tot_kg, 1)} kg/mês")
-    r2.metric("Faturamento Mensal (US$)", f"US$ {fmt_br(tot_usd, 2)}", delta=f"R$ {fmt_br(tot_usd * ptax, 2)}")
-    r3.metric("Potencial Anual (US$)", f"US$ {fmt_br(tot_usd * 12.0, 2)}")
+    r1, r2, r3, r4 = st.columns(4)
+    r1.metric("Consumo Potencial 100%", f"{fmt_br(tot_kg_100, 1)} kg/mês")
+    r2.metric("Consumo Faturado (c/ Share)", f"{fmt_br(tot_kg_share, 1)} kg/mês")
+    r3.metric("Faturamento Mensal (US$)", f"US$ {fmt_br(tot_usd, 2)}", delta=f"R$ {fmt_br(tot_usd * ptax, 2)}")
+    r4.metric("Potencial Anual (US$)", f"US$ {fmt_br(tot_usd * 12.0, 2)}")
+
+    # Gerar Orçamento Automático a partir da Calculadora
+    st.markdown("---")
+    st.markdown("#### 📄 Gerar Orçamento Automático (Calculadora)")
+    gc1, gc2, gc3, gc4 = st.columns(4)
+    c_cli = gc1.text_input("Cliente / Empresa:", placeholder="Ex.: Agroindustrial Brasil Ltda", key=f"c_pdf_cli_{eco_key}")
+    c_cnpj = gc2.text_input("CNPJ:", placeholder="00.000.000/0001-00", key=f"c_pdf_cnpj_{eco_key}")
+    c_ac = gc3.text_input("Responsável (A/C):", placeholder="Ex.: Thiago Soares", key=f"c_pdf_ac_{eco_key}")
+    c_cons = gc4.text_input("Consultor CFS:", placeholder="Nome do consultor", key=f"c_pdf_cons_{eco_key}")
+
+    gc5, gc6, gc7, gc8 = st.columns(4)
+    c_inc = gc5.selectbox("Incoterm:", options=["CIF", "FOB"], key=f"c_pdf_inc_{eco_key}")
+    c_dest = gc6.text_input("Destino (Cidade/UF):", placeholder="Ex.: Belo Horizonte/MG", key=f"c_pdf_dest_{eco_key}")
+    c_pag = gc7.text_input("Pagamento:", value="30 dias", key=f"c_pdf_pag_{eco_key}")
+    c_val = gc8.date_input("Validade:", value=date.today() + timedelta(days=30), format="DD/MM/YYYY", key=f"c_pdf_val_{eco_key}")
+
+    modo_pdf_calc = st.radio(
+        "Formato PDF:",
+        options=["Comercial Enxuto", "Técnico-Comercial (+ Dosagem e Custo/ton)"],
+        horizontal=True,
+        key=f"c_pdf_modo_{eco_key}",
+    )
+
+    pdf_calc_bytes = gerar_pdf_proposta(
+        consultor=c_cons,
+        cliente=c_cli,
+        cnpj=c_cnpj,
+        contato=c_ac,
+        incoterm=c_inc,
+        destino=c_dest,
+        pagamento=c_pag,
+        validade_str=c_val.strftime("%d/%m/%Y"),
+        obs_gerais="",
+        ptax=ptax,
+        itens=itens_pdf_calc,
+        modo_tecnico=modo_pdf_calc.startswith("Técnico"),
+    )
+    nome_arq_calc = (c_cli or eco_key).strip().replace(" ", "_")
+    st.download_button(
+        "⬇️ Baixar Proposta Comercial (.PDF)",
+        data=pdf_calc_bytes,
+        file_name=f"Proposta_{eco_key}_{nome_arq_calc}_{datetime.now().strftime('%Y%m%d')}.pdf",
+        mime="application/pdf",
+        type="primary",
+        key=f"dl_pdf_{eco_key}",
+    )
 
 
+# =============================================================================
+# BLOCO 7: CONSULTA DE FTs & SIMULADOR DE ENTREGA
+# (Para alterar filtros ou simulador de FTs, edite só este bloco)
+# =============================================================================
 def renderizar_consulta_ft() -> None:
     st.subheader("📄 Consulta de FTs")
     df_ft = pd.DataFrame(FT_CATALOG)
 
     cats_disp = sorted(df_ft["categoria"].unique().tolist())
-    est_disp = sorted(df_ft["estado"].unique().tolist())
     ativos_disp = sorted({a for lst in df_ft["ativos"] for a in lst})
 
-    f1, f2, f3 = st.columns(3)
+    f1, f2 = st.columns(2)
     with f1:
         f_cat = st.multiselect("Categoria / Linha:", options=cats_disp, default=[], placeholder="Selecione uma ou mais categorias...")
     with f2:
-        f_est = st.multiselect("Estado Físico:", options=est_disp, default=est_disp)
-    with f3:
         f_atv = st.multiselect("Princípio Ativo (Match Exato):", options=ativos_disp, default=[])
 
-    if not f_cat:
-        st.info("Selecione ao menos uma **Categoria / Linha** acima para exibir os produtos.")
+    if not f_cat and not f_atv:
+        st.info("Selecione ao menos uma **Categoria / Linha** ou **Princípio Ativo** acima para exibir os produtos.")
     else:
-        df_view = df_ft[df_ft["categoria"].isin(f_cat) & df_ft["estado"].isin(f_est)]
+        df_view = df_ft.copy()
+        if f_cat:
+            df_view = df_view[df_view["categoria"].isin(f_cat)]
         if f_atv:
             df_view = df_view[df_view["ativos"].apply(lambda lst: all(a in lst for a in f_atv))]
         if df_view.empty:
             st.warning("Nenhum produto encontrado com os filtros selecionados.")
         else:
             st.dataframe(
-                df_view[["categoria", "produto", "estado", "garantias", "composicao"]].rename(
+                df_view[["categoria", "produto", "garantias"]].rename(
                     columns={
-                        "categoria": "Categoria",
-                        "produto": "Produto",
-                        "estado": "Estado Físico",
-                        "garantias": "Garantias Declaradas",
-                        "composicao": "Composição",
+                        "categoria": "Linha",
+                        "produto": "Nome",
+                        "garantias": "Níveis de Garantia",
                     }
                 ),
                 use_container_width=True,
@@ -841,18 +1018,41 @@ def renderizar_consulta_ft() -> None:
             )
 
     st.markdown("---")
-    st.subheader("🧪 Simulador de Entrega (ppm)")
+    st.subheader("🧪 Simulador de Entrega")
     s1, s2, s3 = st.columns([2.5, 1.5, 3.5])
     with s1:
         prod_sel = st.selectbox("Produto CFS:", options=PRODUTOS_NOMES, key="ft_sim_p")
     with s2:
         dose_sim = input_numero_br("Dosagem (kg/ton):", 1.00, key="ft_sim_d", casas=2, vazio_inicial=False)
     with s3:
-        st.info(f"**{prod_sel}** ({MAPA_FT[prod_sel]['estado']})  \n**Entrega:** {calcular_entrega_ppm(prod_sel, dose_sim)}")
+        entrega_sim = calcular_entrega_ativos(prod_sel, dose_sim)
+        nota_d = f"  \n*{entrega_sim['nota_dupla']}*" if entrega_sim["nota_dupla"] else ""
+        st.info(f"**{prod_sel}** ({MAPA_FT[prod_sel]['categoria']})  \n**Entrega:** {entrega_sim['detalhe']}{nota_d}")
 
 
+# =============================================================================
+# BLOCO 8: REQUISIÇÃO DE ANÁLISES (SBRF-PD-006)
+# Inclui: Importar Solicitação (Excel preparado), Tabela de Amostras,
+#          Cálculo de Estufa e Botão Enviar Solicitação (LabSuporte + Responsável).
+# =============================================================================
 def renderizar_requisicao_lab() -> None:
     st.subheader("🔬 Requisição de Análises (SBRF-PD-006)")
+
+    # Slot preparado para importação futura de planilha Excel
+    with st.expander("📥 Importar solicitação (Excel .xlsx / .xls)", expanded=False):
+        st.file_uploader(
+            "Selecione o arquivo Excel da solicitação:",
+            type=["xlsx", "xls"],
+            key="lab_import_excel_file",
+            help="Funcionalidade preparada para leitura automática da planilha nas próximas versões.",
+        )
+        st.caption("Importação automática em preparação — os dados importados preencherão a tabela de amostras abaixo.")
+
+    # Dados do solicitante para envio futuro (LabSuporte + Responsável)
+    r1, r2, r3 = st.columns(3)
+    resp_nome = r1.text_input("Responsável pelo Preenchimento:", placeholder="Nome completo", key="lab_resp_nome")
+    resp_email = r2.text_input("E-mail do Responsável:", placeholder="responsavel@camlinfs.com", key="lab_resp_email")
+    lab_cliente = r3.text_input("Cliente / Origem da Amostra:", placeholder="Nome do cliente", key="lab_cli_nome")
 
     m1, m2, m3 = st.columns(3)
     with m1:
@@ -908,6 +1108,9 @@ def renderizar_requisicao_lab() -> None:
 
     payload_json = {
         "formulario": "SBRF-PD-006",
+        "responsavel": {"nome": resp_nome, "email": resp_email},
+        "cliente": lab_cliente,
+        "destinatarios_previstos": ["LabSuporte", resp_email or "responsavel"],
         "modalidade": modalidade,
         "intervalo_dias": intervalo if modalidade == "Shelf Life Convencional" else (30 if eh_acelerado else 0),
         "tempos_efetivos": n_tempos,
@@ -917,14 +1120,34 @@ def renderizar_requisicao_lab() -> None:
         "custo_estufa_brl": round(custo_estufa, 2),
         "custo_total_brl": round(total_geral, 2),
     }
-    st.download_button(
-        "⬇️ Baixar JSON (SBRF-PD-006)",
-        data=json.dumps(payload_json, indent=2, ensure_ascii=False).encode("utf-8"),
-        file_name=f"requisicao_lab_{datetime.now().strftime('%Y%m%d_%H%M')}.json",
-        mime="application/json",
-    )
+
+    b_env, b_json = st.columns([2, 2])
+    with b_env:
+        if st.button("📨 Enviar solicitação", type="primary", use_container_width=True, key="btn_enviar_lab"):
+            if qtd_amostras == 0:
+                st.warning("Preencha ao menos uma amostra antes de enviar a solicitação.")
+            elif not resp_email.strip():
+                st.warning("Informe o e-mail do responsável pelo preenchimento.")
+            else:
+                st.success(
+                    f"Solicitação registrada (simulação): será encaminhada automaticamente para **LabSuporte** "
+                    f"e **{resp_email.strip()}** ({qtd_amostras} amostra(s) | Total: R$ {fmt_br(total_geral, 2)})."
+                )
+    with b_json:
+        st.download_button(
+            "⬇️ Baixar JSON (SBRF-PD-006)",
+            data=json.dumps(payload_json, indent=2, ensure_ascii=False).encode("utf-8"),
+            file_name=f"requisicao_lab_{datetime.now().strftime('%Y%m%d_%H%M')}.json",
+            mime="application/json",
+            use_container_width=True,
+        )
 
 
+# =============================================================================
+# BLOCO 9: GERAR ORÇAMENTO INDEPENDENTE
+# Inclui: Montagem direta sem calculadora + "Adicionar ao CRM + Baixar PDF"
+#          e confirmação simulada de envio ao CRM.
+# =============================================================================
 def renderizar_gerar_orcamento() -> None:
     st.subheader("💼 Gerar Orçamento")
     c1, c2, c3, c4 = st.columns(4)
@@ -973,7 +1196,7 @@ def renderizar_gerar_orcamento() -> None:
     m1.metric("Total Mensal (US$)", f"US$ {fmt_br(tot_usd, 2)}")
     m2.metric("Total Mensal (BRL PTAX)", f"R$ {fmt_br(tot_usd * ptax, 2)}")
 
-    pdf_bytes = gerar_pdf_orcamento(
+    pdf_bytes = gerar_pdf_proposta(
         consultor=cons_nome,
         cliente=cli_nome,
         cnpj=cli_cnpj,
@@ -985,20 +1208,110 @@ def renderizar_gerar_orcamento() -> None:
         obs_gerais=obs_gerais,
         ptax=ptax,
         itens=st.session_state.quote_itens,
+        modo_tecnico=False,
     )
     nome_arq = (cli_nome or "cliente").strip().replace(" ", "_")
-    st.download_button(
-        "⬇️ Baixar Proposta Comercial (.PDF)",
-        data=pdf_bytes,
-        file_name=f"Proposta_CFS_{nome_arq}_{datetime.now().strftime('%Y%m%d')}.pdf",
-        mime="application/pdf",
-        type="primary",
-    )
+
+    col_crm_pdf, col_confirm_crm = st.columns([2.2, 2.2])
+    with col_crm_pdf:
+        clicou_crm_pdf = st.download_button(
+            "📇 Adicionar ao CRM + Baixar PDF",
+            data=pdf_bytes,
+            file_name=f"Proposta_CFS_{nome_arq}_{datetime.now().strftime('%Y%m%d')}.pdf",
+            mime="application/pdf",
+            type="primary",
+            use_container_width=True,
+            key="btn_crm_baixar_pdf",
+        )
+        if clicou_crm_pdf:
+            st.session_state.crm_pendente_confirmacao = True
+
+    with col_confirm_crm:
+        if st.session_state.get("crm_pendente_confirmacao", False):
+            if st.button("✅ Confirmar que foi encaminhado ao CRM", use_container_width=True, key="btn_confirm_crm"):
+                st.session_state.crm_pendente_confirmacao = False
+                st.session_state.crm_enviado_ok = True
+                st.rerun()
+
+    if st.session_state.get("crm_enviado_ok", False):
+        st.success(
+            f"Orçamento para **{cli_nome or 'Cliente'}** (US$ {fmt_br(tot_usd, 2)}/mês) "
+            "confirmado como encaminhado ao CRM (simulação)."
+        )
 
 
 # =============================================================================
-# [MÓDULO: app.py] AUTENTICAÇÃO (INALTERADA) E ROTEADOR
+# BLOCO 10: INICIALIZAÇÃO DE SESSÃO, AUTENTICAÇÃO E ROTEADOR PRINCIPAL
 # =============================================================================
+def inicializar_sessao() -> None:
+    if "view_ativa" not in st.session_state:
+        st.session_state.view_ativa = "portal"
+    if "ptax_rate" not in st.session_state:
+        val, status = buscar_ptax_bcb()
+        st.session_state.ptax_rate = val if val else 5.75
+        st.session_state.ptax_status = status
+    if "ptax_status" not in st.session_state:
+        st.session_state.ptax_status = "Manual"
+    if "crm_pendente_confirmacao" not in st.session_state:
+        st.session_state.crm_pendente_confirmacao = False
+    if "crm_enviado_ok" not in st.session_state:
+        st.session_state.crm_enviado_ok = False
+
+    if "eco_params" not in st.session_state:
+        st.session_state.eco_params = {
+            "fabrica_racao": {"vol_aves": 2000.0, "vol_suinos": 2500.0, "vol_ruminantes": 1500.0, "vol_pet": 800.0},
+            "avicultura": {
+                "aves_dia": 50000.0,
+                "dias_mes": 25.0,
+                "consumo_ave": 5.0,
+                "peso_ave": 3.0,
+                "rend_mp": 30.0,
+                "rend_fv": 25.0,
+                "rend_fps": 10.0,
+                "rend_oleo": 12.67,
+            },
+            "ffo_bovinos": {"mp_bov": 3500.0, "rend_fco": 26.0, "rend_sebo": 14.0},
+            "ffo_suinos": {"mp_sui": 2800.0, "rend_far_sui": 24.0, "rend_gord_sui": 15.0},
+        }
+
+    if "eco_cestas" not in st.session_state:
+        st.session_state.eco_cestas = {
+            "fabrica_racao": [
+                {"id": 1, "matriz": "Aves", "produto": PRODUTOS_NOMES[0], "dosagem": 0.400, "preco_usd": 14.50, "share": 100, "obs": ""},
+                {"id": 2, "matriz": "Suínos", "produto": PRODUTOS_NOMES[2], "dosagem": 2.000, "preco_usd": 3.85, "share": 60, "obs": ""},
+            ],
+            "avicultura": [
+                {"id": 3, "matriz": "Farinha de Vísceras (FV)", "produto": PRODUTOS_NOMES[0], "dosagem": 0.500, "preco_usd": 15.00, "share": 100, "obs": ""},
+                {"id": 4, "matriz": "Óleo de Frango", "produto": PRODUTOS_NOMES[1], "dosagem": 1.000, "preco_usd": 18.00, "share": 80, "obs": ""},
+            ],
+            "ffo_bovinos": [
+                {"id": 5, "matriz": "Farinha de Carne e Ossos (FCO)", "produto": PRODUTOS_NOMES[0], "dosagem": 0.600, "preco_usd": 12.50, "share": 100, "obs": ""},
+            ],
+            "ffo_suinos": [
+                {"id": 6, "matriz": "Farinha Suína", "produto": PRODUTOS_NOMES[0], "dosagem": 0.550, "preco_usd": 12.90, "share": 100, "obs": ""},
+            ],
+        }
+    if "eco_next_id" not in st.session_state:
+        st.session_state.eco_next_id = 20
+
+    if "lab_df" not in st.session_state:
+        cols_base = ["Matriz", "Descrição", "Lote", "Produto CFS", "Dosagem"] + [a["short"] for a in ANALYSES_20]
+        linhas = []
+        for _ in range(5):
+            row = {"Matriz": "Farinha / Ração", "Descrição": "", "Lote": "", "Produto CFS": "", "Dosagem": ""}
+            for a in ANALYSES_20:
+                row[a["short"]] = False
+            linhas.append(row)
+        st.session_state.lab_df = pd.DataFrame(linhas, columns=cols_base)
+
+    if "quote_itens" not in st.session_state:
+        st.session_state.quote_itens = [
+            {"id": 1, "produto": PRODUTOS_NOMES[0], "qtd_kg": 1000.0, "preco_usd": 15.00, "obs": ""},
+        ]
+    if "quote_next_id" not in st.session_state:
+        st.session_state.quote_next_id = 2
+
+
 def obter_senha_app() -> str:
     try:
         return str(st.secrets.get("APP_PASSWORD", "cfs2026"))
